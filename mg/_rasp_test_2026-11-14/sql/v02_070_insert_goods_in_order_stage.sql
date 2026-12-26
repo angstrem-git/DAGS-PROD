@@ -3,9 +3,9 @@
 -- {{ params.db2 }}: "db2": DB2
 -- {{ params.db3 }}: "db3": DB3
 -- {{ params.days_back }}: "days_back": 0, 1 или 2
--- Передавать из Airflow два параметра: (1) batch_id_str (id распределения), (2) days_back (сдвиг дней)
+-- Передавать из Airflow два параметра: (1) batch_id_dttm (id распределения), (2) days_back (сдвиг дней)
 WITH 
---	toDate('2026-09-28') AS temp_current_snapshot_date		-- Текущая дата 
+--	toDate('2026-10-27') AS temp_current_snapshot_date		-- Текущая дата 
 --	,
 --	0 AS temp_days_back
 --, 
@@ -21,15 +21,15 @@ cte_dt_rasp AS
 			toDate(datetime_id),
 			{{ params.days_back }} 
 		) 													AS current_date 	-- Текущий день (для которого обрабатываем данные)   
-		--,subtractDays(toDate(datetime_id), temp_days_back) 	AS current_date 	-- Текущий день (для которого обрабатываем данные)
+--		,subtractDays(toDate(datetime_id), temp_days_back) 	AS current_date 	-- Текущий день (для которого обрабатываем данные)
 		,subtractDays(
 			toDate(datetime_id),
 			{{ params.days_back }} + 1
 		) 													AS previous_date		-- Вчерашний день
-		--,subtractDays(toDate(datetime_id), temp_days_back + 1) 	AS previous_date		-- Вчерашний день
-	--FROM rasp1_v02.packet_load_batch
+--		,subtractDays(toDate(datetime_id), temp_days_back + 1) 	AS previous_date		-- Вчерашний день
+--	FROM rasp1_v02.packet_load_batch
 	FROM {{ params.db1 }}.packet_load_batch
-	--WHERE toDate(datetime_id) = temp_current_snapshot_date
+--	WHERE toDate(datetime_id) = temp_current_snapshot_date
 	WHERE batch_id_dttm = '{{ ti.xcom_pull(task_ids="tg_check_data_id.check_001_wait_for_batch_id", key="batch_id_dttm") }}'	
 	ORDER BY batch_id_dttm DESC
 	LIMIT 1
@@ -127,7 +127,7 @@ cte_goods_cur AS				-- 26 156 строк ('2026-09-28')
 		,toDecimal64(0, 3)															AS sale_order_count
 		,toDecimal64(0, 3)															AS sale_total_sum		
 	FROM 	
-		--rasp2_v02.all_goods AS gd
+--		rasp2_v02.all_goods AS gd
 		{{ params.db2 }}.all_goods AS gd
 	WHERE
 		gd.date_id = (SELECT current_date FROM cte_dt_rasp LIMIT 1)
@@ -233,7 +233,7 @@ cte_goods_cur AS				-- 26 156 строк ('2026-09-28')
 					,argMax(gg.status_modul_create_date_number, gg.create_dttm) 	AS status_modul_create_date_number
 					,argMax(gg.status_modul_create_date_short_name, gg.create_dttm)	AS status_modul_create_date_short_name
 				FROM 
-					--rasp2_v02.all_goods AS gg
+--					rasp2_v02.all_goods AS gg
 					{{ params.db2 }}.all_goods AS gg
 				WHERE 		-- Отбор только нужных товаров в нужных заказах
 					-- mg-28.10.2026 - изменение формата условия
@@ -359,7 +359,7 @@ cte_self_cur AS
 		,argMax(st.is_partial_full_order_exit,                    			st.create_dttm)		AS self_is_partial_full_order_exit
 		,argMax(st.self_order_deficit_info,                    				st.create_dttm)		AS self_deficit_info	
 	FROM
-		--rasp3_v02.self_order AS st  
+--		rasp3_v02.self_order AS st  
 		{{ params.db3 }}.self_order AS st
 	WHERE
 		st.date_id = (SELECT current_date FROM cte_dt_rasp LIMIT 1)
@@ -385,7 +385,7 @@ cte_self_prev AS
 		,argMax(sy.self_sub_stage_duration_work_days,                    	sy.create_dttm)		AS self_sub_stage_duration_work_days
 		-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
 	FROM
-		--rasp3_v02.goods_in_order_stage AS sy  
+--		rasp3_v02.goods_in_order_stage AS sy  
 		{{ params.db3 }}.goods_in_order_stage AS sy  
 	WHERE
 		sy.date_id = (SELECT previous_date FROM cte_dt_rasp LIMIT 1)
@@ -401,7 +401,7 @@ cte_self_stage_iteration AS
         ,ss.self_stage_id					AS self_stage_id
         ,max(ss.self_stage_iteration) 		AS max_num_iteration
     FROM 
-    	--rasp3_v02.goods_in_order_stage AS ss
+--    	rasp3_v02.goods_in_order_stage AS ss
     	{{ params.db3 }}.goods_in_order_stage AS ss
     WHERE 
     	ss.date_id < (SELECT current_date FROM cte_dt_rasp LIMIT 1)
@@ -409,7 +409,7 @@ cte_self_stage_iteration AS
 	        (
 	            SELECT order_id
 	            FROM 
-	            	--rasp3_v02.self_order
+--	            	rasp3_v02.self_order
 	            	{{ params.db3 }}.self_order
 	            WHERE date_id = (SELECT current_date FROM cte_dt_rasp LIMIT 1)
 	        )
@@ -426,7 +426,7 @@ cte_self_sub_stage_iteration AS
         ,sb.self_sub_stage_id				AS self_sub_stage_id
         ,max(sb.self_sub_stage_iteration) 	AS max_num_iteration
     FROM 
-    	--rasp3_v02.goods_in_order_stage AS sb
+--    	rasp3_v02.goods_in_order_stage AS sb
     	{{ params.db3 }}.goods_in_order_stage AS sb
     WHERE 
     	sb.date_id < (SELECT current_date FROM cte_dt_rasp LIMIT 1)
@@ -434,7 +434,7 @@ cte_self_sub_stage_iteration AS
 	        (
 	            SELECT order_id
 	            FROM 
-	            	--rasp3_v02.self_order
+--	            	rasp3_v02.self_order
 	            	{{ params.db3 }}.self_order
 	            WHERE date_id = (SELECT current_date FROM cte_dt_rasp LIMIT 1)
 	        )
@@ -496,7 +496,7 @@ cte_full_cur AS							-- 5 216 строк ('2026-09-28')
 		,argMax(ft.has_total_deficit,                    					ft.create_dttm)		AS full_has_total_deficit
 		,argMax(ft.full_order_deficit_info,                    				ft.create_dttm)		AS full_deficit_info
 	FROM 
-		--rasp3_v02.full_order AS ft
+--		rasp3_v02.full_order AS ft
 		{{ params.db3 }}.full_order AS ft
 	WHERE
 		ft.date_id = (SELECT current_date FROM cte_dt_rasp LIMIT 1)
@@ -522,7 +522,7 @@ cte_full_prev AS
 		,argMax(fy.full_sub_stage_duration_work_days,                    	fy.create_dttm)		AS full_sub_stage_duration_work_days
 		-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
 	FROM
-		--rasp3_v02.goods_in_order_stage AS fy  
+--		rasp3_v02.goods_in_order_stage AS fy  
 		{{ params.db3 }}.goods_in_order_stage AS fy  
 	WHERE
 		fy.date_id = (SELECT previous_date FROM cte_dt_rasp LIMIT 1)
@@ -538,7 +538,7 @@ cte_full_stage_iteration AS
         ,fs.full_stage_id					AS full_stage_id
         ,max(fs.full_stage_iteration) 		AS max_num_iteration
     FROM 
-    	--rasp3_v02.goods_in_order_stage AS fs
+--    	rasp3_v02.goods_in_order_stage AS fs
     	{{ params.db3 }}.goods_in_order_stage AS fs
     WHERE 
     	fs.date_id < (SELECT current_date FROM cte_dt_rasp LIMIT 1)
@@ -546,7 +546,7 @@ cte_full_stage_iteration AS
 	        (
 	            SELECT full_order_id
 	            FROM 
-	            	--rasp3_v02.full_order
+--	            	rasp3_v02.full_order
 	            	{{ params.db3 }}.full_order
 	            WHERE date_id = (SELECT current_date FROM cte_dt_rasp LIMIT 1)
 	        )
@@ -563,7 +563,7 @@ cte_full_sub_stage_iteration AS
         ,fb.full_sub_stage_id				AS full_sub_stage_id
         ,max(fb.full_sub_stage_iteration) 	AS max_num_iteration
     FROM 
-    	--rasp3_v02.goods_in_order_stage AS fb
+--    	rasp3_v02.goods_in_order_stage AS fb
     	{{ params.db3 }}.goods_in_order_stage AS fb
     WHERE 
     	fb.date_id < (SELECT current_date FROM cte_dt_rasp LIMIT 1)
@@ -571,7 +571,7 @@ cte_full_sub_stage_iteration AS
 	        (
 	            SELECT full_order_id
 	            FROM 
-	            	--rasp3_v02.full_order
+--	            	rasp3_v02.full_order
 	            	{{ params.db3 }}.full_order
 	            WHERE date_id = (SELECT current_date FROM cte_dt_rasp LIMIT 1)
 	        )
@@ -1130,7 +1130,7 @@ cte_module_prev AS
 		,argMax(my.module_sub_stage_duration_work_days,                    	my.create_dttm)		AS module_sub_stage_duration_work_days
 		-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
 	FROM
-		--rasp3_v02.goods_in_order_stage AS my  
+--		rasp3_v02.goods_in_order_stage AS my  
 		{{ params.db3 }}.goods_in_order_stage AS my  
 	WHERE
 		my.date_id = (SELECT previous_date FROM cte_dt_rasp LIMIT 1)
@@ -1146,7 +1146,7 @@ cte_module_stage_iteration AS
         ,ms.module_stage_id					AS module_stage_id
         ,max(ms.module_stage_iteration) 	AS max_num_iteration
     FROM 
-    	--rasp3_v02.goods_in_order_stage AS ms
+--    	rasp3_v02.goods_in_order_stage AS ms
     	{{ params.db3 }}.goods_in_order_stage AS ms
     WHERE 
     	ms.date_id < (SELECT current_date FROM cte_dt_rasp LIMIT 1)
@@ -1155,7 +1155,7 @@ cte_module_stage_iteration AS
 	            SELECT 
 	            	key_fk_dec_self_order_id_art_id
 	            FROM 
-	            	--rasp2_v02.all_goods
+--	            	rasp2_v02.all_goods
 	            	{{ params.db2 }}.all_goods
 	            WHERE date_id = (SELECT current_date FROM cte_dt_rasp LIMIT 1)
 	        )
@@ -1172,7 +1172,7 @@ cte_module_sub_stage_iteration AS
         ,mb.module_sub_stage_id				AS module_sub_stage_id
         ,max(mb.module_sub_stage_iteration) AS max_num_iteration
     FROM 
-    	--rasp3_v02.goods_in_order_stage AS mb
+--    	rasp3_v02.goods_in_order_stage AS mb
     	{{ params.db3 }}.goods_in_order_stage AS mb
     WHERE 
     	mb.date_id < (SELECT current_date FROM cte_dt_rasp LIMIT 1)
@@ -1181,7 +1181,7 @@ cte_module_sub_stage_iteration AS
 	            SELECT 
 					key_fk_dec_self_order_id_art_id
 	            FROM 
-	            	--rasp2_v02.all_goods
+--	            	rasp2_v02.all_goods
 	            	{{ params.db2 }}.all_goods
 	            WHERE date_id = (SELECT current_date FROM cte_dt_rasp LIMIT 1)
 	        )
@@ -1189,330 +1189,10 @@ cte_module_sub_stage_iteration AS
         mb.key_fk_dec_self_order_id_art_id,
         mb.module_sub_stage_id
 )
-INSERT INTO {{ params.db3 }}.goods_in_order_stage
---INSERT INTO rasp3_v02.goods_in_order_stage
+,
+cte_final AS 
 (
-	batch_id_dttm 
-	,batch_id_str 
-	--,create_dttm 	
-	,key_pk_bit_date_id_offset_20250101_self_order_id_art_id 
-	,key_pk_hash_date_id_self_order_id_art_id 
-	,date_id 	
-	,full_order_id 
-	,full_order_guid_uid 
-	,full_order_number 
-	,full_order_datetime 
-	,key_fk_dec_date_id_full_order_id 
-	,key_fk_hash_date_id_full_order_id 
-	,full_unit_id 
-	,full_unit_guid_uid 
-	,full_unit_name 
-	,full_city_id 
-	,full_city_guid_uid 
-	,full_city_name 
-	,full_city_name_clean 
-	,full_salon_type_id 
-	,full_salon_type_name 
-	,full_division_name 
-	,full_is_link_order 
-	,full_norma_days_dostavki_iz_voronezha 
-	,full_calculated_sale_date 
-	,full_source_stage_id 
-	,full_source_stage_name 
-	,full_stage_id 
-	,full_stage_name 
-	,full_sub_stage_id 
-	,full_sub_stage_name 
-	,full_total_duration_work_days 
-	,full_stage_is_start 
-	,full_stage_duration_calendar_days 
-	,full_stage_duration_work_days 
-	,full_stage_iteration 
-	,full_sub_stage_is_start 
-	,full_sub_stage_duration_calendar_days 
-	,full_sub_stage_duration_work_days 
-	,full_sub_stage_iteration 
-	,full_has_std1 
-	,full_is_deficit_std1 
-	,full_total_sum_std1 
-	,full_has_std2 
-	,full_is_deficit_std2 
-	,full_total_sum_std2 
-	,full_has_mip 
-	,full_is_deficit_mip 
-	,full_total_sum_mip 
-	,full_has_kich 
-	,full_is_deficit_kich 
-	,full_total_sum_kich 
-	,full_has_stor 
-	,full_is_deficit_stor 
-	,full_total_sum_stor 
-	,full_has_matr 
-	,full_is_deficit_matr 
-	,full_total_sum_matr 
-	,full_has_tech 
-	,full_is_deficit_tech 
-	,full_total_sum_tech 
-	,full_has_other 
-	,full_is_deficit_other 
-	,full_total_sum_other 
-	,full_has_serv 
-	,full_total_sum_serv 
-	,full_has_total_products 
-	,full_has_total_deficit 
-	,full_deficit_info 
-	,full_total_sum 
-	,full_order_count_total 
-	,full_number_arts_total 
-	,full_total_sum_modules 
-	,full_order_count_total_modules 
-	,full_number_arts_modules_total 
-	,full_total_sum_modules_same_type 
-	,full_total_sum_modules_other_type 
-	,full_total_sum_deficit_modules_same_type 
-	,full_total_sum_deficit_modules_other_type 
-	,full_order_count_modules_same_type 
-	,full_order_count_modules_other_type 
-	,full_order_count_deficit_modules_same_type 
-	,full_order_count_deficit_modules_other_type 
-	,full_number_arts_modules_same_type 
-	,full_number_arts_modules_other_type 
-	,full_number_arts_deficit_modules_same_type 
-	,full_number_arts_deficit_modules_other_type 
-	,full_is_deficit_only_this_module_in_full_order 
-	,full_is_deficit_another_module_same_type_in_full_order 
-	,full_is_deficit_other_module_other_type_in_full_order 
-	,self_order_id 
-	,self_order_guid_uid 
-	,self_order_number 
-	,self_order_datetime 
-	,key_fk_dec_date_id_self_order_id 
-	,key_fk_hash_date_id_self_order_id 
-	,self_unit_id 
-	,self_unit_guid_uid 
-	,self_unit_name 
-	,self_city_id 
-	,self_city_guid_uid 
-	,self_city_name 
-	,self_city_name_clean 
-	,self_salon_type_id 
-	,self_salon_type_name 
-	,self_division_name 
-	,client_id 
-	,client_guid_uid 
-	,client_name 
-	,order_phone 
-	,employee_id 
-	,employee_guid_uid 
-	,employee_name 
-	,self_is_mip 
-	,self_is_kitchen 
-	,self_mipik_status_id 
-	,self_mipik_status_name 
-	,self_mipik_status_order 
-	,self_mipik_collection_id 
-	,self_mipik_collection_guid_uid 
-	,self_mipik_collection_name 
-	,self_mipik_assortiment_group_id 
-	,self_mipik_assortiment_group_guid_uid 
-	,self_mipik_assortiment_group_name 
-	,self_mipik_customization_type_id 
-	,self_mipik_customization_type_guid_uid 
-	,self_mipik_customization_type_name 
-	,self_mipik_trek_mik_guid_uid 
-	,self_mipik_trek_mik_name 
-	,self_max_data_perenosa 
-	,self_count_perenosov 
-	,self_is_oplachen_roznica 
-	,self_is_po_prosbe_clienta_roznica 
-	,self_data_dostavki_dogovor_roznica 
-	,self_data_dostavki_roznica 
-	,self_data_dostavki_dogovor_or_po_prosbe_clienta_roznica 
-	,self_data_otsechki 
-	,self_data_komplekta 
-	,self_data_celevaya 
-	,self_data_otgruzki_iz_Voronezh_rasp 
-	,self_data_reserva_rasp 
-	,self_data_sborki_rasp 
-	,self_data_vyhoda_iz_proizvodstva 
-	,self_kommentarii_roznica 
-	,self_norma_days_dostavki_iz_voronezha 
-	,self_calculated_sale_date 
-	,self_source_stage_id 
-	,self_source_stage_name 
-	,self_stage_id 
-	,self_stage_name 
-	,self_sub_stage_id 
-	,self_sub_stage_name 
-	,self_total_duration_work_days 
-	,self_stage_is_start 
-	,self_stage_duration_calendar_days 
-	,self_stage_duration_work_days 
-	,self_stage_iteration 
-	,self_sub_stage_is_start 
-	,self_sub_stage_duration_calendar_days 
-	,self_sub_stage_duration_work_days 
-	,self_sub_stage_iteration 
-	,self_has_std1 
-	,self_is_deficit_std1 
-	,self_total_sum_std1 
-	,self_has_std2 
-	,self_is_deficit_std2 
-	,self_total_sum_std2 
-	,self_has_mip 
-	,self_is_deficit_mip 
-	,self_total_sum_mip 
-	,self_has_kich 
-	,self_is_deficit_kich 
-	,self_total_sum_kich 
-	,self_has_stor 
-	,self_is_deficit_stor 
-	,self_total_sum_stor 
-	,self_has_matr 
-	,self_is_deficit_matr 
-	,self_total_sum_matr 
-	,self_has_tech 
-	,self_is_deficit_tech 
-	,self_total_sum_tech 
-	,self_has_other 
-	,self_is_deficit_other 
-	,self_total_sum_other 
-	,self_has_serv 
-	,self_total_sum_serv 
-	,self_has_total_products 
-	,self_has_total_deficit 
-	,self_is_partial_full_order_exit 
-	,self_deficit_info 
-	,self_total_sum 
-	,self_order_count_total 
-	,self_number_arts_total 
-	,self_total_sum_modules 
-	,self_order_count_total_modules 
-	,self_number_arts_modules_total 
-	,self_total_sum_modules_same_type 
-	,self_total_sum_modules_other_type 
-	,self_total_sum_deficit_modules_same_type 
-	,self_total_sum_deficit_modules_other_type 
-	,self_order_count_modules_same_type 
-	,self_order_count_modules_other_type 
-	,self_order_count_deficit_modules_same_type 
-	,self_order_count_deficit_modules_other_type 
-	,self_number_arts_modules_same_type 
-	,self_number_arts_modules_other_type 
-	,self_number_arts_deficit_modules_same_type 
-	,self_number_arts_deficit_modules_other_type 
-	,self_is_deficit_only_this_module_in_self_order 
-	,self_is_deficit_another_module_same_type_in_self_order 
-	,self_is_deficit_other_module_other_type_in_self_order 
-	,art_id 
-	,key_fk_dec_self_order_id_art_id 
-	,key_fk_hash_self_order_id_art_id 
-	,key_fk_dec_date_id_art_id 
-	,key_fk_hash_date_id_art_id 
-	,nomenclature_id 
-	,nomenclature_guid_uid 
-	,nomenclature_name 
-	,nomenclature_property_id 
-	,nomenclature_property_guid_uid 
-	,nomenclature_property_name 
-	,type_id 
-	,type_name 
-	,pao_brand_id 
-	,pao_brand_name 
-	,pao_assortment_group_id 
-	,pao_assortment_group_name 
-	,pao_collection_id 
-	,pao_collection_name 
-	,pao_color_id 
-	,pao_color_name 
-	,pao_collection_color_name 
-	,ang_brand_id 
-	,ang_brand_name 
-	,ang_assortment_group_id 
-	,ang_assortment_group_name 
-	,ang_collection_id 
-	,ang_collection_name 
-	,ang_color_id 
-	,ang_color_name 
-	,ang_collection_color_name 
-	,ang_collection_pao_color_name 
-	,ang_kind_id 
-	,ang_kind_name 
-	,module_is_ispolzuemaya_create_date 
-	,module_status_create_date_number 
-	,module_status_create_date_short_name 
-	,module_status_create_date_name 
-	,module_source_stage_id 
-	,module_source_stage_name 
-	,module_stage_id 
-	,module_stage_name 
-	,module_sub_stage_id 
-	,module_sub_stage_name 
-	,module_total_duration_work_days 
-	,module_stage_is_start 
-	,module_stage_duration_calendar_days 
-	,module_stage_duration_work_days 
-	,module_stage_iteration 
-	,module_sub_stage_is_start 
-	,module_sub_stage_duration_calendar_days 
-	,module_sub_stage_duration_work_days 
-	,module_sub_stage_iteration 
-	,module_has_std1 
-	,module_is_deficit_std1 
-	,module_has_std2 
-	,module_is_deficit_std2 
-	,module_has_mip 
-	,module_is_deficit_mip 
-	,module_has_kich 
-	,module_is_deficit_kich 
-	,module_has_stor 
-	,module_is_deficit_stor 
-	,module_has_matr 
-	,module_is_deficit_matr 
-	,module_has_tech 
-	,module_is_deficit_tech 
-	,module_has_other 
-	,module_is_deficit_other 
-	,module_has_serv 
-	,module_deficit_info 
-	,kolichestvo_dolg 
-	,kolichestvo_v_rezerve 
-	,kolichestvo_podtverzhdeno 
-	,kolichestvo_zayavka_na_otgruzku 
-	,kolichestvo_iz_regiona_zayavka_na_otgruzku 
-	,kolichestvo_iz_tranzita_zayavka_na_otgruzku 
-	,kolichestvo_raspredeleno_modul_rasp 
-	,kolichestvo_iz_vypuska_rasp 
-	,kolichestvo_iz_regionov_rasp 
-	,kolichestvo_so_sklada_regiona_rasp 
-	,kolichestvo_so_sklada_transit_rasp 
-	,kolichestvo_ochered_rasp 
-	,kolichestvo_v_rezerve_rasp 
-	,kolichestvo_v_zayavkah_rasp 
-	,kolichestvo_komplektno_rasp 
-	,module_ves_brutto_na_dolg 
-	,module_obyom_brutto_na_dolg 
-	,is_s_uchetom_vypuska_rasp 
-	,is_s_uchetom_regionov_rasp 
-	,is_s_uchetom_postupleniya_v_region_rasp 
-	,is_s_uchetom_postupleniya_v_transit_rasp 
-	,is_iz_proizvodstva_rasp 
-	,is_iz_reserva_rasp 
-	,is_iz_regiona_rasp 
-	,is_iz_postupleniya_rasp 
-	,is_iz_plana_rasp 
-	,is_iz_gorizonta_rasp 
-	,is_iz_gorizonta 
-	,module_open_order_count 
-	,module_open_order_total_sum 
-	,module_avg_price 
-	,module_kolichestvo_total 
-	,module_date_exit 
-)
---,
---cte_final AS 
---(
-	SELECT 								-- 26 156 строк ('2026-09-28')
+	SELECT 								-- 26 156 строк ('2026-09-28')	-- 28_155 строк ('2026-10-27')
 		cte.batch_id_dttm														AS batch_id_dttm
 		,cte.batch_id_str														AS batch_id_str
 		-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
@@ -1931,6 +1611,31 @@ INSERT INTO {{ params.db3 }}.goods_in_order_stage
 		,cte.self_mipik_customization_type_name									AS self_mipik_customization_type_name
 		,cte.self_mipik_trek_mik_guid_uid										AS self_mipik_trek_mik_guid_uid
 		,cte.self_mipik_trek_mik_name											AS self_mipik_trek_mik_name
+		-- mg-26.12.2026 -----------------------------------------------------------------------------------------------------------
+		,toUUIDOrZero(mip.unit_guid_str)										AS vpoint_mipik_unit_guid_uid						
+		,mip.order_sum															AS vpoint_mipik_order_full_sum							
+		,mip.order_active														AS vpoint_mipik_order_active						
+		,mip.order_assembly														AS vpoint_mipik_order_assembly						
+		,mip.order_delivery														AS vpoint_mipik_order_delivery						
+		,mip.order_type															AS vpoint_mipik_order_type											
+		,mip.order_date_prepay													AS vpoint_mipik_order_date_prepay					
+		,mip.order_date_construct												AS vpoint_mipik_order_date_construct				
+		,mip.order_date_material												AS vpoint_mipik_order_date_material					
+		,mip.order_date_make													AS vpoint_mipik_order_date_make						
+		,mip.order_date_storage													AS vpoint_mipik_order_date_storage					
+		,mip.order_date_endpoint												AS vpoint_mipik_order_date_endpoint					
+		,mip.order_date_sale													AS vpoint_mipik_order_date_sale						
+		,mip.order_date_close													AS vpoint_mipik_order_date_close					
+		,mip.order_date_delivery												AS vpoint_mipik_order_date_delivery					
+		,mip.order_duration_pay													AS vpoint_mipik_order_duration_pay					
+		,mip.order_duration_design												AS vpoint_mipik_order_duration_design				
+		,mip.order_duration_construct											AS vpoint_mipik_order_duration_construct			
+		,mip.order_duration_material											AS vpoint_mipik_order_duration_material				
+		,mip.order_duration_make												AS vpoint_mipik_order_duration_make					
+		,mip.order_duration_logistic											AS vpoint_mipik_order_duration_logistic				
+		,mip.order_duration_service												AS vpoint_mipik_order_duration_service				
+		,mip.order_duration_sale												AS vpoint_mipik_order_duration_sale			
+		-- mg-26.12.2026 -----------------------------------------------------------------------------------------------------------
 		,cte.self_max_data_perenosa												AS self_max_data_perenosa
 		,cte.self_count_perenosov												AS self_count_perenosov
 		,cte.self_is_oplachen_roznica											AS self_is_oplachen_roznica
@@ -2499,7 +2204,7 @@ INSERT INTO {{ params.db3 }}.goods_in_order_stage
 			) = 90
 			,subtractDays(cte.date_id, 1)
 			,toDate('1970-01-01')
-		)																		AS module_date_exit
+		)																		AS module_date_exit	
 	FROM
 		cte_total 									AS cte
 		LEFT JOIN cte_module_prev 					AS cte_module_prev
@@ -2514,8 +2219,806 @@ INSERT INTO {{ params.db3 }}.goods_in_order_stage
 		LEFT JOIN from_mssql.vw_calendar			AS cdr
 			ON cte.date_id = cdr.date_id
 		-- mg-07.11.2026 -----------------------------------------------------------------------------------------------------------
---)
+		-- mg-26.12.2026 -----------------------------------------------------------------------------------------------------------
+		LEFT JOIN 
+		(
+			SELECT
+				toUUIDOrZero(vp.order_guid_1C) 			AS order_guid_uid	
+				,any(vp.order_num)						AS order_num
+				,any(vp.order_date)						AS order_date
+				,any(vp.order_sum)						AS order_sum
+				,any(vp.order_active)					AS order_active
+				,any(vp.order_assembly)					AS order_assembly
+				,any(vp.order_delivery)					AS order_delivery
+				,any(vp.order_type)						AS order_type
+				,any(vp.unit_id)						AS unit_id
+				,any(vp.city_id)						AS city_id
+				,any(vp.unit_name)						AS unit_name
+				,any(vp.city_name)						AS city_name
+				,any(vp.unit_guid_str)					AS unit_guid_str
+				,any(vp.city_guid_str)					AS city_guid_str
+				,any(vp.customizationType_Name)			AS customization_type_name
+				,any(vp.order_date_prepay)				AS order_date_prepay
+				,any(vp.order_date_construct)			AS order_date_construct
+				,any(vp.order_date_material)			AS order_date_material
+				,any(vp.order_date_make)				AS order_date_make
+				,any(vp.order_date_storage)				AS order_date_storage
+				,any(vp.order_date_endpoint)			AS order_date_endpoint
+				,any(vp.order_date_sale)				AS order_date_sale
+				,any(vp.order_date_close)				AS order_date_close
+				,any(vp.order_date_delivery)			AS order_date_delivery
+				,any(vp.order_duration_pay)				AS order_duration_pay
+				,any(vp.order_duration_design)			AS order_duration_design
+				,any(vp.order_duration_construct)		AS order_duration_construct
+				,any(vp.order_duration_material)		AS order_duration_material
+				,any(vp.order_duration_make)			AS order_duration_make
+				,any(vp.order_duration_logistic)		AS order_duration_logistic
+				,any(vp.order_duration_service)			AS order_duration_service
+				,any(vp.order_duration_sale)			AS order_duration_sale
+				,any(vp.order_status_id)				AS order_status_id
+				,any(vp.status_name)					AS status_name
+				,any(vp.status_order)					AS status_order
+				,any(vp.order_duration_status)			AS order_duration_status
+			FROM
+				rasp2.mg_VPointStatusIndividualOrders 	AS vp
+			WHERE
+			 	vp.point_date = (SELECT previous_date FROM cte_dt_rasp LIMIT 1) 	-- point_date - это вчера, данные по итогам дня
+			GROUP BY
+				toUUIDOrZero(vp.order_guid_1C)
+		) AS mip 
+		ON cte.self_order_guid_uid = mip.order_guid_uid	
+		-- mg-26.12.2026 -----------------------------------------------------------------------------------------------------------
+)
+INSERT INTO {{ params.db3 }}.goods_in_order_stage
+--INSERT INTO rasp3_v02.goods_in_order_stage
+(
+	batch_id_dttm 
+	,batch_id_str 
+	--,create_dttm 	
+	,key_pk_bit_date_id_offset_20250101_self_order_id_art_id 
+	,key_pk_hash_date_id_self_order_id_art_id 
+	,date_id 	
+	,full_order_id 
+	,full_order_guid_uid 
+	,full_order_number 
+	,full_order_datetime 
+	,key_fk_dec_date_id_full_order_id 
+	,key_fk_hash_date_id_full_order_id 
+	,full_unit_id 
+	,full_unit_guid_uid 
+	,full_unit_name 
+	,full_city_id 
+	,full_city_guid_uid 
+	,full_city_name 
+	,full_city_name_clean 
+	,full_salon_type_id 
+	,full_salon_type_name 
+	,full_division_name 
+	,full_is_link_order 
+	,full_norma_days_dostavki_iz_voronezha 
+	,full_calculated_sale_date 
+	,full_source_stage_id 
+	,full_source_stage_name 
+	,full_stage_id 
+	,full_stage_name 
+	,full_sub_stage_id 
+	,full_sub_stage_name 
+	,full_total_duration_work_days 
+	,full_stage_is_start 
+	,full_stage_duration_calendar_days 
+	,full_stage_duration_work_days 
+	,full_stage_iteration 
+	,full_sub_stage_is_start 
+	,full_sub_stage_duration_calendar_days 
+	,full_sub_stage_duration_work_days 
+	,full_sub_stage_iteration 
+	,full_has_std1 
+	,full_is_deficit_std1 
+	,full_total_sum_std1 
+	,full_has_std2 
+	,full_is_deficit_std2 
+	,full_total_sum_std2 
+	,full_has_mip 
+	,full_is_deficit_mip 
+	,full_total_sum_mip 
+	,full_has_kich 
+	,full_is_deficit_kich 
+	,full_total_sum_kich 
+	,full_has_stor 
+	,full_is_deficit_stor 
+	,full_total_sum_stor 
+	,full_has_matr 
+	,full_is_deficit_matr 
+	,full_total_sum_matr 
+	,full_has_tech 
+	,full_is_deficit_tech 
+	,full_total_sum_tech 
+	,full_has_other 
+	,full_is_deficit_other 
+	,full_total_sum_other 
+	,full_has_serv 
+	,full_total_sum_serv 
+	,full_has_total_products 
+	,full_has_total_deficit 
+	,full_deficit_info 
+	,full_total_sum 
+	,full_order_count_total 
+	,full_number_arts_total 
+	,full_total_sum_modules 
+	,full_order_count_total_modules 
+	,full_number_arts_modules_total 
+	,full_total_sum_modules_same_type 
+	,full_total_sum_modules_other_type 
+	,full_total_sum_deficit_modules_same_type 
+	,full_total_sum_deficit_modules_other_type 
+	,full_order_count_modules_same_type 
+	,full_order_count_modules_other_type 
+	,full_order_count_deficit_modules_same_type 
+	,full_order_count_deficit_modules_other_type 
+	,full_number_arts_modules_same_type 
+	,full_number_arts_modules_other_type 
+	,full_number_arts_deficit_modules_same_type 
+	,full_number_arts_deficit_modules_other_type 
+	,full_is_deficit_only_this_module_in_full_order 
+	,full_is_deficit_another_module_same_type_in_full_order 
+	,full_is_deficit_other_module_other_type_in_full_order 
+	,self_order_id 
+	,self_order_guid_uid 
+	,self_order_number 
+	,self_order_datetime 
+	,key_fk_dec_date_id_self_order_id 
+	,key_fk_hash_date_id_self_order_id 
+	,self_unit_id 
+	,self_unit_guid_uid 
+	,self_unit_name 
+	,self_city_id 
+	,self_city_guid_uid 
+	,self_city_name 
+	,self_city_name_clean 
+	,self_salon_type_id 
+	,self_salon_type_name 
+	,self_division_name 
+	,client_id 
+	,client_guid_uid 
+	,client_name 
+	,order_phone 
+	,employee_id 
+	,employee_guid_uid 
+	,employee_name 
+	,self_is_mip 
+	,self_is_kitchen 
+	,self_mipik_status_id 
+	,self_mipik_status_name 
+	,self_mipik_status_order 
+	,self_mipik_collection_id 
+	,self_mipik_collection_guid_uid 
+	,self_mipik_collection_name 
+	,self_mipik_assortiment_group_id 
+	,self_mipik_assortiment_group_guid_uid 
+	,self_mipik_assortiment_group_name 
+	,self_mipik_customization_type_id 
+	,self_mipik_customization_type_guid_uid 
+	,self_mipik_customization_type_name 
+	,self_mipik_trek_mik_guid_uid 
+	,self_mipik_trek_mik_name 
+	-- mg-26.12.2026 -----------------------------------------------------------------------------------------------------------
+	,vpoint_mipik_unit_guid_uid
+	,vpoint_mipik_order_full_sum
+	,vpoint_mipik_order_active
+	,vpoint_mipik_order_assembly
+	,vpoint_mipik_order_delivery
+	,vpoint_mipik_order_type
+	,vpoint_mipik_order_date_prepay
+	,vpoint_mipik_order_date_construct
+	,vpoint_mipik_order_date_material
+	,vpoint_mipik_order_date_make
+	,vpoint_mipik_order_date_storage
+	,vpoint_mipik_order_date_endpoint
+	,vpoint_mipik_order_date_sale
+	,vpoint_mipik_order_date_close
+	,vpoint_mipik_order_date_delivery
+	,vpoint_mipik_order_duration_pay
+	,vpoint_mipik_order_duration_design
+	,vpoint_mipik_order_duration_construct
+	,vpoint_mipik_order_duration_material
+	,vpoint_mipik_order_duration_make
+	,vpoint_mipik_order_duration_logistic
+	,vpoint_mipik_order_duration_service
+	,vpoint_mipik_order_duration_sale
+	-- mg-26.12.2026 -----------------------------------------------------------------------------------------------------------
+	,self_max_data_perenosa 
+	,self_count_perenosov 
+	,self_is_oplachen_roznica 
+	,self_is_po_prosbe_clienta_roznica 
+	,self_data_dostavki_dogovor_roznica 
+	,self_data_dostavki_roznica 
+	,self_data_dostavki_dogovor_or_po_prosbe_clienta_roznica 
+	,self_data_otsechki 
+	,self_data_komplekta 
+	,self_data_celevaya 
+	,self_data_otgruzki_iz_voronezh_rasp 
+	,self_data_reserva_rasp 
+	,self_data_sborki_rasp 
+	,self_data_vyhoda_iz_proizvodstva 
+	,self_kommentarii_roznica 
+	,self_norma_days_dostavki_iz_voronezha 
+	,self_calculated_sale_date 
+	,self_source_stage_id 
+	,self_source_stage_name 
+	,self_stage_id 
+	,self_stage_name 
+	,self_sub_stage_id 
+	,self_sub_stage_name 
+	,self_total_duration_work_days 
+	,self_stage_is_start 
+	,self_stage_duration_calendar_days 
+	,self_stage_duration_work_days 
+	,self_stage_iteration 
+	,self_sub_stage_is_start 
+	,self_sub_stage_duration_calendar_days 
+	,self_sub_stage_duration_work_days 
+	,self_sub_stage_iteration 
+	,self_has_std1 
+	,self_is_deficit_std1 
+	,self_total_sum_std1 
+	,self_has_std2 
+	,self_is_deficit_std2 
+	,self_total_sum_std2 
+	,self_has_mip 
+	,self_is_deficit_mip 
+	,self_total_sum_mip 
+	,self_has_kich 
+	,self_is_deficit_kich 
+	,self_total_sum_kich 
+	,self_has_stor 
+	,self_is_deficit_stor 
+	,self_total_sum_stor 
+	,self_has_matr 
+	,self_is_deficit_matr 
+	,self_total_sum_matr 
+	,self_has_tech 
+	,self_is_deficit_tech 
+	,self_total_sum_tech 
+	,self_has_other 
+	,self_is_deficit_other 
+	,self_total_sum_other 
+	,self_has_serv 
+	,self_total_sum_serv 
+	,self_has_total_products 
+	,self_has_total_deficit 
+	,self_is_partial_full_order_exit 
+	,self_deficit_info 
+	,self_total_sum 
+	,self_order_count_total 
+	,self_number_arts_total 
+	,self_total_sum_modules 
+	,self_order_count_total_modules 
+	,self_number_arts_modules_total 
+	,self_total_sum_modules_same_type 
+	,self_total_sum_modules_other_type 
+	,self_total_sum_deficit_modules_same_type 
+	,self_total_sum_deficit_modules_other_type 
+	,self_order_count_modules_same_type 
+	,self_order_count_modules_other_type 
+	,self_order_count_deficit_modules_same_type 
+	,self_order_count_deficit_modules_other_type 
+	,self_number_arts_modules_same_type 
+	,self_number_arts_modules_other_type 
+	,self_number_arts_deficit_modules_same_type 
+	,self_number_arts_deficit_modules_other_type 
+	,self_is_deficit_only_this_module_in_self_order 
+	,self_is_deficit_another_module_same_type_in_self_order 
+	,self_is_deficit_other_module_other_type_in_self_order 
+	,art_id 
+	,key_fk_dec_self_order_id_art_id 
+	,key_fk_hash_self_order_id_art_id 
+	,key_fk_dec_date_id_art_id 
+	,key_fk_hash_date_id_art_id 
+	,nomenclature_id 
+	,nomenclature_guid_uid 
+	,nomenclature_name 
+	,nomenclature_property_id 
+	,nomenclature_property_guid_uid 
+	,nomenclature_property_name 
+	,type_id 
+	,type_name 
+	,pao_brand_id 
+	,pao_brand_name 
+	,pao_assortment_group_id 
+	,pao_assortment_group_name 
+	,pao_collection_id 
+	,pao_collection_name 
+	,pao_color_id 
+	,pao_color_name 
+	,pao_collection_color_name 
+	,ang_brand_id 
+	,ang_brand_name 
+	,ang_assortment_group_id 
+	,ang_assortment_group_name 
+	,ang_collection_id 
+	,ang_collection_name 
+	,ang_color_id 
+	,ang_color_name 
+	,ang_collection_color_name 
+	,ang_collection_pao_color_name 
+	,ang_kind_id 
+	,ang_kind_name 
+	,module_is_ispolzuemaya_create_date 
+	,module_status_create_date_number 
+	,module_status_create_date_short_name 
+	,module_status_create_date_name 
+	,module_source_stage_id 
+	,module_source_stage_name 
+	,module_stage_id 
+	,module_stage_name 
+	,module_sub_stage_id 
+	,module_sub_stage_name 
+	,module_total_duration_work_days 
+	,module_stage_is_start 
+	,module_stage_duration_calendar_days 
+	,module_stage_duration_work_days 
+	,module_stage_iteration 
+	,module_sub_stage_is_start 
+	,module_sub_stage_duration_calendar_days 
+	,module_sub_stage_duration_work_days 
+	,module_sub_stage_iteration 
+	,module_has_std1 
+	,module_is_deficit_std1 
+	,module_has_std2 
+	,module_is_deficit_std2 
+	,module_has_mip 
+	,module_is_deficit_mip 
+	,module_has_kich 
+	,module_is_deficit_kich 
+	,module_has_stor 
+	,module_is_deficit_stor 
+	,module_has_matr 
+	,module_is_deficit_matr 
+	,module_has_tech 
+	,module_is_deficit_tech 
+	,module_has_other 
+	,module_is_deficit_other 
+	,module_has_serv 
+	,module_deficit_info 
+	,kolichestvo_dolg 
+	,kolichestvo_v_rezerve 
+	,kolichestvo_podtverzhdeno 
+	,kolichestvo_zayavka_na_otgruzku 
+	,kolichestvo_iz_regiona_zayavka_na_otgruzku 
+	,kolichestvo_iz_tranzita_zayavka_na_otgruzku 
+	,kolichestvo_raspredeleno_modul_rasp 
+	,kolichestvo_iz_vypuska_rasp 
+	,kolichestvo_iz_regionov_rasp 
+	,kolichestvo_so_sklada_regiona_rasp 
+	,kolichestvo_so_sklada_transit_rasp 
+	,kolichestvo_ochered_rasp 
+	,kolichestvo_v_rezerve_rasp 
+	,kolichestvo_v_zayavkah_rasp 
+	,kolichestvo_komplektno_rasp 
+	,module_ves_brutto_na_dolg 
+	,module_obyom_brutto_na_dolg 
+	,is_s_uchetom_vypuska_rasp 
+	,is_s_uchetom_regionov_rasp 
+	,is_s_uchetom_postupleniya_v_region_rasp 
+	,is_s_uchetom_postupleniya_v_transit_rasp 
+	,is_iz_proizvodstva_rasp 
+	,is_iz_reserva_rasp 
+	,is_iz_regiona_rasp 
+	,is_iz_postupleniya_rasp 
+	,is_iz_plana_rasp 
+	,is_iz_gorizonta_rasp 
+	,is_iz_gorizonta 
+	,module_open_order_count 
+	,module_open_order_total_sum 
+	,module_avg_price 
+	,module_kolichestvo_total 
+	,module_date_exit 
+)
+SELECT
+	any(fn.batch_id_dttm)													AS batch_id_dttm
+	,any(fn.batch_id_str)													AS batch_id_str
+	-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+	,fn.key_pk_bit_date_id_offset_20250101_self_order_id_art_id				AS key_pk_bit_date_id_offset_20250101_self_order_id_art_id
+	,any(fn.key_pk_hash_date_id_self_order_id_art_id)						AS key_pk_hash_date_id_self_order_id_art_id							
+	-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+	,any(fn.date_id)														AS date_id
+	,any(fn.full_order_id)													AS full_order_id
+	,any(fn.full_order_guid_uid)											AS full_order_guid_uid
+	,any(fn.full_order_number)												AS full_order_number
+	,any(fn.full_order_datetime)											AS full_order_datetime
+	-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+	,any(fn.key_fk_dec_date_id_full_order_id)								AS key_fk_dec_date_id_full_order_id
+	,any(fn.key_fk_hash_date_id_full_order_id)								AS key_fk_hash_date_id_full_order_id
+	-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+	,any(fn.full_unit_id)													AS full_unit_id
+	,any(fn.full_unit_guid_uid)												AS full_unit_guid_uid
+	,any(fn.full_unit_name)													AS full_unit_name
+	,any(fn.full_city_id)													AS full_city_id
+	,any(fn.full_city_guid_uid)												AS full_city_guid_uid
+	,any(fn.full_city_name)													AS full_city_name
+	,any(fn.full_city_name_clean)											AS full_city_name_clean
+	,any(fn.full_salon_type_id)												AS full_salon_type_id
+	,any(fn.full_salon_type_name)											AS full_salon_type_name
+	,any(fn.full_division_name)												AS full_division_name
+	,any(fn.full_is_link_order)												AS full_is_link_order
+	,any(fn.full_norma_days_dostavki_iz_voronezha)							AS full_norma_days_dostavki_iz_voronezha
+	,any(fn.full_calculated_sale_date)										AS full_calculated_sale_date
+	,any(fn.full_source_stage_id)											AS full_source_stage_id
+	,any(fn.full_source_stage_name)											AS full_source_stage_name
+	,any(fn.full_stage_id)													AS full_stage_id
+	,any(fn.full_stage_name)												AS full_stage_name
+	,any(fn.full_sub_stage_id)												AS full_sub_stage_id
+	,any(fn.full_sub_stage_name)											AS full_sub_stage_name
+	,any(fn.full_total_duration_work_days)									AS full_total_duration_work_days
+	,any(fn.full_stage_is_start)											AS full_stage_is_start
+	,any(fn.full_stage_duration_calendar_days)								AS full_stage_duration_calendar_days
+	,any(fn.full_stage_duration_work_days)									AS full_stage_duration_work_days
+	,any(fn.full_stage_iteration)											AS full_stage_iteration
+	,any(fn.full_sub_stage_is_start)										AS full_sub_stage_is_start
+	,any(fn.full_sub_stage_duration_calendar_days)							AS full_sub_stage_duration_calendar_days
+	,any(fn.full_sub_stage_duration_work_days)								AS full_sub_stage_duration_work_days
+	,any(fn.full_sub_stage_iteration)										AS full_sub_stage_iteration
+	,max(fn.full_has_std1)													AS full_has_std1
+	,max(fn.full_is_deficit_std1)											AS full_is_deficit_std1
+	,max(fn.full_total_sum_std1)											AS full_total_sum_std1
+	,max(fn.full_has_std2)													AS full_has_std2
+	,max(fn.full_is_deficit_std2)											AS full_is_deficit_std2
+	,max(fn.full_total_sum_std2)											AS full_total_sum_std2
+	,max(fn.full_has_mip)													AS full_has_mip
+	,max(fn.full_is_deficit_mip)											AS full_is_deficit_mip
+	,max(fn.full_total_sum_mip)												AS full_total_sum_mip
+	,max(fn.full_has_kich)													AS full_has_kich
+	,max(fn.full_is_deficit_kich)											AS full_is_deficit_kich
+	,max(fn.full_total_sum_kich)											AS full_total_sum_kich
+	,max(fn.full_has_stor)													AS full_has_stor
+	,max(fn.full_is_deficit_stor)											AS full_is_deficit_stor
+	,max(fn.full_total_sum_stor)											AS full_total_sum_stor
+	,max(fn.full_has_matr)													AS full_has_matr
+	,max(fn.full_is_deficit_matr)											AS full_is_deficit_matr
+	,max(fn.full_total_sum_matr)											AS full_total_sum_matr
+	,max(fn.full_has_tech)													AS full_has_tech
+	,max(fn.full_is_deficit_tech)											AS full_is_deficit_tech
+	,max(fn.full_total_sum_tech)											AS full_total_sum_tech
+	,max(fn.full_has_other)													AS full_has_other
+	,max(fn.full_is_deficit_other)											AS full_is_deficit_other
+	,max(fn.full_total_sum_other)											AS full_total_sum_other
+	,max(fn.full_has_serv)													AS full_has_serv
+	,max(fn.full_total_sum_serv)											AS full_total_sum_serv
+	,max(fn.full_has_total_products)										AS full_has_total_products
+	,max(fn.full_has_total_deficit)											AS full_has_total_deficit
+	,any(fn.full_deficit_info)												AS full_deficit_info
+	-- Сумма в деньгах по заказу (товары + услуги)
+	,max(fn.full_total_sum)													AS full_total_sum
+	-- Количество штук номенклатур в заказе (товары + услуги)
+	,max(fn.full_order_count_total)											AS full_order_count_total
+	-- Количество номенклатур в заказе (товары + услуги)
+	,max(fn.full_number_arts_total)											AS full_number_arts_total
+	-- Сумма в деньгах по товарам заказа (без услуг)
+	,max(fn.full_total_sum_modules)											AS full_total_sum_modules
+	-- Количество штук товаров в заказе (без услуг)
+	,max(fn.full_order_count_total_modules)									AS full_order_count_total_modules
+	-- Количество номенклатур товаров в заказе (без услуг)
+	,max(fn.full_number_arts_modules_total)									AS full_number_arts_modules_total
+	-- Сумма в деньгах товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.full_total_sum_modules_same_type)								AS full_total_sum_modules_same_type
+	-- Сумма в деньгах товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.full_total_sum_modules_other_type)								AS full_total_sum_modules_other_type
+	-- Сумма в деньгах дефицитных товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.full_total_sum_deficit_modules_same_type)						AS full_total_sum_deficit_modules_same_type
+	-- Сумма в деньгах дефицитных товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.full_total_sum_deficit_modules_other_type)						AS full_total_sum_deficit_modules_other_type
+	-- Количество штук товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.full_order_count_modules_same_type)								AS full_order_count_modules_same_type
+	-- Количество штук товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.full_order_count_modules_other_type)							AS full_order_count_modules_other_type
+	-- Количество штук дефицитных товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.full_order_count_deficit_modules_same_type)						AS full_order_count_deficit_modules_same_type
+	-- Количество штук дефицитных товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.full_order_count_deficit_modules_other_type)					AS full_order_count_deficit_modules_other_type
+	-- Количество номенклатур товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.full_number_arts_modules_same_type)								AS full_number_arts_modules_same_type
+	-- Количество номенклатур товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.full_number_arts_modules_other_type)							AS full_number_arts_modules_other_type
+	-- Количество номенклатур дефицитных товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.full_number_arts_deficit_modules_same_type)						AS full_number_arts_deficit_modules_same_type
+	-- Количество номенклатур дефицитных товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.full_number_arts_deficit_modules_other_type)					AS full_number_arts_deficit_modules_other_type
+	-- Есть дефицит только по этому модулю в full_order
+	,max(fn.full_is_deficit_only_this_module_in_full_order)					AS full_is_deficit_only_this_module_in_full_order
+	-- Есть ли в full_order ещё дефицит по номенклатуре того же типа, что и в этой строке (кроме дефицита текущей строки)
+	,max(fn.full_is_deficit_another_module_same_type_in_full_order)			AS full_is_deficit_another_module_same_type_in_full_order
+	-- Есть ли дефицит в full_order по модулям других типов
+	,max(fn.full_is_deficit_other_module_other_type_in_full_order)			AS full_is_deficit_other_module_other_type_in_full_order
+	,any(fn.self_order_id)													AS self_order_id
+	,any(fn.self_order_guid_uid)											AS self_order_guid_uid
+	,any(fn.self_order_number)												AS self_order_number
+	,any(fn.self_order_datetime)											AS self_order_datetime
+	-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+	,any(fn.key_fk_dec_date_id_self_order_id)								AS key_fk_dec_date_id_self_order_id
+	,any(fn.key_fk_hash_date_id_self_order_id)								AS key_fk_hash_date_id_self_order_id
+	-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+	,any(fn.self_unit_id)													AS self_unit_id
+	,any(fn.self_unit_guid_uid)												AS self_unit_guid_uid
+	,any(fn.self_unit_name)													AS self_unit_name
+	,any(fn.self_city_id)													AS self_city_id
+	,any(fn.self_city_guid_uid)												AS self_city_guid_uid
+	,any(fn.self_city_name)													AS self_city_name
+	,any(fn.self_city_name_clean)											AS self_city_name_clean
+	,any(fn.self_salon_type_id)												AS self_salon_type_id
+	,any(fn.self_salon_type_name)											AS self_salon_type_name
+	,any(fn.self_division_name)												AS self_division_name
+	,any(fn.client_id)														AS client_id
+	,any(fn.client_guid_uid)												AS client_guid_uid
+	,any(fn.client_name)													AS client_name
+	,any(fn.order_phone)													AS order_phone
+	,any(fn.employee_id)													AS employee_id
+	,any(fn.employee_guid_uid)												AS employee_guid_uid
+	,any(fn.employee_name)													AS employee_name
+	,max(fn.self_is_mip)													AS self_is_mip
+	,max(fn.self_is_kitchen)												AS self_is_kitchen
+	,any(fn.self_mipik_status_id)											AS self_mipik_status_id
+	,any(fn.self_mipik_status_name)											AS self_mipik_status_name
+	,any(fn.self_mipik_status_order)										AS self_mipik_status_order
+	,any(fn.self_mipik_collection_id)										AS self_mipik_collection_id
+	,any(fn.self_mipik_collection_guid_uid)									AS self_mipik_collection_guid_uid
+	,any(fn.self_mipik_collection_name)										AS self_mipik_collection_name
+	,any(fn.self_mipik_assortiment_group_id)								AS self_mipik_assortiment_group_id
+	,any(fn.self_mipik_assortiment_group_guid_uid)							AS self_mipik_assortiment_group_guid_uid
+	,any(fn.self_mipik_assortiment_group_name)								AS self_mipik_assortiment_group_name
+	,any(fn.self_mipik_customization_type_id)								AS self_mipik_customization_type_id
+	,any(fn.self_mipik_customization_type_guid_uid)							AS self_mipik_customization_type_guid_uid
+	,any(fn.self_mipik_customization_type_name)								AS self_mipik_customization_type_name
+	,any(fn.self_mipik_trek_mik_guid_uid)									AS self_mipik_trek_mik_guid_uid
+	,any(fn.self_mipik_trek_mik_name)										AS self_mipik_trek_mik_name
+	-- mg-26.12.2026 -----------------------------------------------------------------------------------------------------------
+	,any(fn.vpoint_mipik_unit_guid_uid)										AS vpoint_mipik_unit_guid_uid
+	,max(fn.vpoint_mipik_order_full_sum)									AS vpoint_mipik_order_full_sum
+	,any(fn.vpoint_mipik_order_active)										AS vpoint_mipik_order_active
+	,any(fn.vpoint_mipik_order_assembly)									AS vpoint_mipik_order_assembly
+	,any(fn.vpoint_mipik_order_delivery)									AS vpoint_mipik_order_delivery
+	,any(fn.vpoint_mipik_order_type)										AS vpoint_mipik_order_type
+	,any(fn.vpoint_mipik_order_date_prepay)									AS vpoint_mipik_order_date_prepay
+	,any(fn.vpoint_mipik_order_date_construct)								AS vpoint_mipik_order_date_construct
+	,any(fn.vpoint_mipik_order_date_material)								AS vpoint_mipik_order_date_material
+	,any(fn.vpoint_mipik_order_date_make)									AS vpoint_mipik_order_date_make
+	,any(fn.vpoint_mipik_order_date_storage)								AS vpoint_mipik_order_date_storage
+	,any(fn.vpoint_mipik_order_date_endpoint)								AS vpoint_mipik_order_date_endpoint
+	,any(fn.vpoint_mipik_order_date_sale)									AS vpoint_mipik_order_date_sale
+	,any(fn.vpoint_mipik_order_date_close)									AS vpoint_mipik_order_date_close
+	,any(fn.vpoint_mipik_order_date_delivery)								AS vpoint_mipik_order_date_delivery
+	,any(fn.vpoint_mipik_order_duration_pay)								AS vpoint_mipik_order_duration_pay
+	,any(fn.vpoint_mipik_order_duration_design)								AS vpoint_mipik_order_duration_design
+	,any(fn.vpoint_mipik_order_duration_construct)							AS vpoint_mipik_order_duration_construct
+	,any(fn.vpoint_mipik_order_duration_material)							AS vpoint_mipik_order_duration_material
+	,any(fn.vpoint_mipik_order_duration_make)								AS vpoint_mipik_order_duration_make
+	,any(fn.vpoint_mipik_order_duration_logistic)							AS vpoint_mipik_order_duration_logistic
+	,any(fn.vpoint_mipik_order_duration_service)							AS vpoint_mipik_order_duration_service
+	,any(fn.vpoint_mipik_order_duration_sale)								AS vpoint_mipik_order_duration_sale
+	-- mg-26.12.2026 -----------------------------------------------------------------------------------------------------------
+	,any(fn.self_max_data_perenosa)											AS self_max_data_perenosa
+	,any(fn.self_count_perenosov)											AS self_count_perenosov
+	,any(fn.self_is_oplachen_roznica)										AS self_is_oplachen_roznica
+	,any(fn.self_is_po_prosbe_clienta_roznica)								AS self_is_po_prosbe_clienta_roznica
+	,any(fn.self_data_dostavki_dogovor_roznica)								AS self_data_dostavki_dogovor_roznica
+	,any(fn.self_data_dostavki_roznica)										AS self_data_dostavki_roznica
+	,any(fn.self_data_dostavki_dogovor_or_po_prosbe_clienta_roznica)		AS self_data_dostavki_dogovor_or_po_prosbe_clienta_roznica
+	,any(fn.self_data_otsechki)												AS self_data_otsechki
+	,any(fn.self_data_komplekta)											AS self_data_komplekta
+	,any(fn.self_data_celevaya)												AS self_data_celevaya
+	,any(fn.self_data_otgruzki_iz_Voronezh_rasp)							AS self_data_otgruzki_iz_voronezh_rasp
+	,any(fn.self_data_reserva_rasp)											AS self_data_reserva_rasp
+	,any(fn.self_data_sborki_rasp)											AS self_data_sborki_rasp
+	,any(fn.self_data_vyhoda_iz_proizvodstva)								AS self_data_vyhoda_iz_proizvodstva
+	,any(fn.self_kommentarii_roznica)										AS self_kommentarii_roznica
+	,any(fn.self_norma_days_dostavki_iz_voronezha)							AS self_norma_days_dostavki_iz_voronezha
+	,any(fn.self_calculated_sale_date)										AS self_calculated_sale_date
+	,any(fn.self_source_stage_id)											AS self_source_stage_id
+	,any(fn.self_source_stage_name)											AS self_source_stage_name
+	,any(fn.self_stage_id)													AS self_stage_id
+	,any(fn.self_stage_name)												AS self_stage_name
+	,any(fn.self_sub_stage_id)												AS self_sub_stage_id
+	,any(fn.self_sub_stage_name)											AS self_sub_stage_name
+	,any(fn.self_total_duration_work_days)									AS self_total_duration_work_days
+	,any(fn.self_stage_is_start)											AS self_stage_is_start
+	,any(fn.self_stage_duration_calendar_days)								AS self_stage_duration_calendar_days
+	,any(fn.self_stage_duration_work_days)									AS self_stage_duration_work_days
+	,any(fn.self_stage_iteration)											AS self_stage_iteration
+	,any(fn.self_sub_stage_is_start)										AS self_sub_stage_is_start
+	,any(fn.self_sub_stage_duration_calendar_days)							AS self_sub_stage_duration_calendar_days
+	,any(fn.self_sub_stage_duration_work_days)								AS self_sub_stage_duration_work_days
+	,any(fn.self_sub_stage_iteration)										AS self_sub_stage_iteration
+	,max(fn.self_has_std1)													AS self_has_std1
+	,max(fn.self_is_deficit_std1)											AS self_is_deficit_std1
+	,max(fn.self_total_sum_std1)											AS self_total_sum_std1
+	,max(fn.self_has_std2)													AS self_has_std2
+	,max(fn.self_is_deficit_std2)											AS self_is_deficit_std2
+	,max(fn.self_total_sum_std2)											AS self_total_sum_std2
+	,max(fn.self_has_mip)													AS self_has_mip
+	,max(fn.self_is_deficit_mip)											AS self_is_deficit_mip
+	,max(fn.self_total_sum_mip)												AS self_total_sum_mip
+	,max(fn.self_has_kich)													AS self_has_kich
+	,max(fn.self_is_deficit_kich)											AS self_is_deficit_kich
+	,max(fn.self_total_sum_kich)											AS self_total_sum_kich
+	,max(fn.self_has_stor)													AS self_has_stor
+	,max(fn.self_is_deficit_stor)											AS self_is_deficit_stor
+	,max(fn.self_total_sum_stor)											AS self_total_sum_stor
+	,max(fn.self_has_matr)													AS self_has_matr
+	,max(fn.self_is_deficit_matr)											AS self_is_deficit_matr
+	,max(fn.self_total_sum_matr)											AS self_total_sum_matr
+	,max(fn.self_has_tech)													AS self_has_tech
+	,max(fn.self_is_deficit_tech)											AS self_is_deficit_tech
+	,max(fn.self_total_sum_tech)											AS self_total_sum_tech
+	,max(fn.self_has_other)													AS self_has_other
+	,max(fn.self_is_deficit_other)											AS self_is_deficit_other
+	,max(fn.self_total_sum_other)											AS self_total_sum_other
+	,max(fn.self_has_serv)													AS self_has_serv
+	,max(fn.self_total_sum_serv)											AS self_total_sum_serv
+	,max(fn.self_has_total_products)										AS self_has_total_products
+	,max(fn.self_has_total_deficit)											AS self_has_total_deficit
+	,max(fn.self_is_partial_full_order_exit)								AS self_is_partial_full_order_exit
+	,any(fn.self_deficit_info)												AS self_deficit_info
+	-- Сумма в деньгах по заказу (товары + услуги)
+	,max(fn.self_total_sum)													AS self_total_sum
+	-- Количество штук номенклатур в заказе (товары + услуги)
+	,max(fn.self_order_count_total)											AS self_order_count_total
+	-- Количество номенклатур в заказе (товары + услуги)
+	,max(fn.self_number_arts_total)											AS self_number_arts_total
+	-- Сумма в деньгах по товарам заказа (без услуг)
+	,max(fn.self_total_sum_modules)											AS self_total_sum_modules
+	-- Количество штук товаров в заказе (без услуг)
+	,max(fn.self_order_count_total_modules)									AS self_order_count_total_modules
+	-- Количество номенклатур товаров в заказе (без услуг)
+	,max(fn.self_number_arts_modules_total)									AS self_number_arts_modules_total
+	-- Сумма в деньгах товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.self_total_sum_modules_same_type)								AS self_total_sum_modules_same_type
+	-- Сумма в деньгах товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.self_total_sum_modules_other_type)								AS self_total_sum_modules_other_type
+	-- Сумма в деньгах дефицитных товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.self_total_sum_deficit_modules_same_type)						AS self_total_sum_deficit_modules_same_type
+	-- Сумма в деньгах дефицитных товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.self_total_sum_deficit_modules_other_type)						AS self_total_sum_deficit_modules_other_type
+	-- Количество штук товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.self_order_count_modules_same_type)								AS self_order_count_modules_same_type
+	-- Количество штук товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.self_order_count_modules_other_type)							AS self_order_count_modules_other_type
+	-- Количество штук дефицитных товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.self_order_count_deficit_modules_same_type)						AS self_order_count_deficit_modules_same_type
+	-- Количество штук дефицитных товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.self_order_count_deficit_modules_other_type)					AS self_order_count_deficit_modules_other_type
+	-- Количество номенклатур товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.self_number_arts_modules_same_type)								AS self_number_arts_modules_same_type
+	-- Количество номенклатур товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.self_number_arts_modules_other_type)							AS self_number_arts_modules_other_type
+	-- Количество номенклатур дефицитных товаров в заказе (без услуг) того же типа, что и в этой строке
+	,max(fn.self_number_arts_deficit_modules_same_type)						AS self_number_arts_deficit_modules_same_type
+	-- Количество номенклатур дефицитных товаров в заказе (без услуг) другого типа, чем в этой строке
+	,max(fn.self_number_arts_deficit_modules_other_type)					AS self_number_arts_deficit_modules_other_type
+	-- Есть дефицит только по этому модулю в self_order
+	,max(fn.self_is_deficit_only_this_module_in_self_order)					AS self_is_deficit_only_this_module_in_self_order
+	-- Есть ли в self_order ещё дефицит по номенклатуре того же типа, что и в этой строке (кроме дефицита текущей строки)
+	,max(fn.self_is_deficit_another_module_same_type_in_self_order)			AS self_is_deficit_another_module_same_type_in_self_order
+	-- Есть ли дефицит в self_order по модулям других типов
+	,max(fn.self_is_deficit_other_module_other_type_in_self_order)			AS self_is_deficit_other_module_other_type_in_self_order
+	,any(fn.art_id)															AS art_id
+	-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+	,any(fn.key_fk_dec_self_order_id_art_id)								AS key_fk_dec_self_order_id_art_id
+	,any(fn.key_fk_hash_self_order_id_art_id)								AS key_fk_hash_self_order_id_art_id
+	,any(fn.key_fk_dec_date_id_art_id)										AS key_fk_dec_date_id_art_id
+	,any(fn.key_fk_hash_date_id_art_id)										AS key_fk_hash_date_id_art_id
+	-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+	,any(fn.nomenclature_id)												AS nomenclature_id
+	,any(fn.nomenclature_guid_uid)											AS nomenclature_guid_uid
+	,any(fn.nomenclature_name)												AS nomenclature_name
+	,any(fn.nomenclature_property_id)										AS nomenclature_property_id
+	,any(fn.nomenclature_property_guid_uid)									AS nomenclature_property_guid_uid
+	,any(fn.nomenclature_property_name)										AS nomenclature_property_name
+	,any(fn.type_id)														AS type_id
+	,any(fn.type_name)														AS type_name
+	,any(fn.pao_brand_id)													AS pao_brand_id
+	,any(fn.pao_brand_name)													AS pao_brand_name
+	,any(fn.pao_assortment_group_id)										AS pao_assortment_group_id
+	,any(fn.pao_assortment_group_name)										AS pao_assortment_group_name
+	,any(fn.pao_collection_id)												AS pao_collection_id
+	,any(fn.pao_collection_name)											AS pao_collection_name
+	,any(fn.pao_color_id)													AS pao_color_id
+	,any(fn.pao_color_name)													AS pao_color_name
+	,any(fn.pao_collection_color_name)										AS pao_collection_color_name
+	,any(fn.ang_brand_id)													AS ang_brand_id
+	,any(fn.ang_brand_name)													AS ang_brand_name
+	,any(fn.ang_assortment_group_id)										AS ang_assortment_group_id
+	,any(fn.ang_assortment_group_name)										AS ang_assortment_group_name
+	,any(fn.ang_collection_id)												AS ang_collection_id
+	,any(fn.ang_collection_name)											AS ang_collection_name
+	,any(fn.ang_color_id)													AS ang_color_id
+	,any(fn.ang_color_name)													AS ang_color_name
+	,any(fn.ang_collection_color_name)										AS ang_collection_color_name
+	,any(fn.ang_collection_pao_color_name)									AS ang_collection_pao_color_name
+	,any(fn.ang_kind_id)													AS ang_kind_id
+	,any(fn.ang_kind_name)													AS ang_kind_name
+	,any(fn.module_is_ispolzuemaya_create_date)								AS module_is_ispolzuemaya_create_date
+	,any(fn.module_status_create_date_number)								AS module_status_create_date_number
+	,any(fn.module_status_create_date_short_name)							AS module_status_create_date_short_name
+	,any(fn.module_status_create_date_name)									AS module_status_create_date_name
+	,any(fn.module_source_stage_id)											AS module_source_stage_id
+	,any(fn.module_source_stage_name)										AS module_source_stage_name
+	,any(fn.module_stage_id)												AS module_stage_id
+	,any(fn.module_stage_name)												AS module_stage_name
+	,any(fn.module_sub_stage_id)											AS module_sub_stage_id
+	,any(fn.module_sub_stage_name)											AS module_sub_stage_name
+	-- mg-07.11.2026 -----------------------------------------------------------------------------------------------------------
+	,any(fn.module_total_duration_work_days)								AS module_total_duration_work_days
+	-- mg-07.11.2026 -----------------------------------------------------------------------------------------------------------
+	,any(fn.module_stage_is_start)											AS module_stage_is_start
+	,any(fn.module_stage_duration_calendar_days)							AS module_stage_duration_calendar_days
+	-- mg-07.11.2026 -----------------------------------------------------------------------------------------------------------
+	,any(fn.module_stage_duration_work_days)								AS module_stage_duration_work_days
+	-- mg-07.11.2026 -----------------------------------------------------------------------------------------------------------
+	,any(fn.module_stage_iteration)											AS module_stage_iteration
+	,any(fn.module_sub_stage_is_start)										AS module_sub_stage_is_start
+	,any(fn.module_sub_stage_duration_calendar_days)						AS module_sub_stage_duration_calendar_days
+	-- mg-07.11.2026 -----------------------------------------------------------------------------------------------------------
+	,any(fn.module_sub_stage_duration_work_days)							AS module_sub_stage_duration_work_days
+	-- mg-07.11.2026 -----------------------------------------------------------------------------------------------------------
+	,any(fn.module_sub_stage_iteration)										AS module_sub_stage_iteration
+	,max(fn.module_has_std1)												AS module_has_std1
+	,max(fn.module_is_deficit_std1)											AS module_is_deficit_std1
+	,max(fn.module_has_std2)												AS module_has_std2
+	,max(fn.module_is_deficit_std2)											AS module_is_deficit_std2
+	,max(fn.module_has_mip)													AS module_has_mip
+	,max(fn.module_is_deficit_mip)											AS module_is_deficit_mip
+	,max(fn.module_has_kich)												AS module_has_kich
+	,max(fn.module_is_deficit_kich)											AS module_is_deficit_kich
+	,max(fn.module_has_stor)												AS module_has_stor
+	,max(fn.module_is_deficit_stor)											AS module_is_deficit_stor
+	,max(fn.module_has_matr)												AS module_has_matr
+	,max(fn.module_is_deficit_matr)											AS module_is_deficit_matr
+	,max(fn.module_has_tech)												AS module_has_tech
+	,max(fn.module_is_deficit_tech)											AS module_is_deficit_tech
+	,max(fn.module_has_other)												AS module_has_other
+	,max(fn.module_is_deficit_other)										AS module_is_deficit_other
+	,max(fn.module_has_serv)												AS module_has_serv
+	,any(fn.module_deficit_info)											AS module_deficit_info
+	,sum(fn.kolichestvo_dolg)												AS kolichestvo_dolg
+	,sum(fn.kolichestvo_v_rezerve)											AS kolichestvo_v_rezerve
+	,sum(fn.kolichestvo_podtverzhdeno)										AS kolichestvo_podtverzhdeno
+	,sum(fn.kolichestvo_zayavka_na_otgruzku)								AS kolichestvo_zayavka_na_otgruzku
+	,sum(fn.kolichestvo_iz_regiona_zayavka_na_otgruzku)						AS kolichestvo_iz_regiona_zayavka_na_otgruzku
+	,sum(fn.kolichestvo_iz_tranzita_zayavka_na_otgruzku)					AS kolichestvo_iz_tranzita_zayavka_na_otgruzku
+	,sum(fn.kolichestvo_raspredeleno_modul_rasp)							AS kolichestvo_raspredeleno_modul_rasp
+	,sum(fn.kolichestvo_iz_vypuska_rasp)									AS kolichestvo_iz_vypuska_rasp
+	,sum(fn.kolichestvo_iz_regionov_rasp)									AS kolichestvo_iz_regionov_rasp
+	,sum(fn.kolichestvo_so_sklada_regiona_rasp)								AS kolichestvo_so_sklada_regiona_rasp
+	,sum(fn.kolichestvo_so_sklada_transit_rasp)								AS kolichestvo_so_sklada_transit_rasp
+	,sum(fn.kolichestvo_ochered_rasp)										AS kolichestvo_ochered_rasp
+	,sum(fn.kolichestvo_v_rezerve_rasp)										AS kolichestvo_v_rezerve_rasp
+	,sum(fn.kolichestvo_v_zayavkah_rasp)									AS kolichestvo_v_zayavkah_rasp
+	,sum(fn.kolichestvo_komplektno_rasp)									AS kolichestvo_komplektno_rasp
+	,sum(fn.module_ves_brutto_na_dolg)										AS module_ves_brutto_na_dolg
+	,sum(fn.module_obyom_brutto_na_dolg)									AS module_obyom_brutto_na_dolg
+	,max(fn.is_s_uchetom_vypuska_rasp)										AS is_s_uchetom_vypuska_rasp
+	,max(fn.is_s_uchetom_regionov_rasp)										AS is_s_uchetom_regionov_rasp
+	,max(fn.is_s_uchetom_postupleniya_v_region_rasp)						AS is_s_uchetom_postupleniya_v_region_rasp
+	,max(fn.is_s_uchetom_postupleniya_v_transit_rasp)						AS is_s_uchetom_postupleniya_v_transit_rasp
+	,max(fn.is_iz_proizvodstva_rasp)										AS is_iz_proizvodstva_rasp
+	,max(fn.is_iz_reserva_rasp)												AS is_iz_reserva_rasp
+	,max(fn.is_iz_regiona_rasp)												AS is_iz_regiona_rasp
+	,max(fn.is_iz_postupleniya_rasp)										AS is_iz_postupleniya_rasp
+	,max(fn.is_iz_plana_rasp)												AS is_iz_plana_rasp
+	,max(fn.is_iz_gorizonta_rasp)											AS is_iz_gorizonta_rasp
+	,max(fn.is_iz_gorizonta)												AS is_iz_gorizonta
+	,sum(fn.module_open_order_count)										AS module_open_order_count
+	,sum(fn.module_open_order_total_sum)									AS module_open_order_total_sum
+	,any(fn.module_avg_price)												AS module_avg_price
+	,sum(fn.module_kolichestvo_total)										AS module_kolichestvo_total
+	,any(fn.module_date_exit)												AS module_date_exit
+FROM 
+	cte_final 																AS fn
+GROUP BY 
+	fn.key_pk_bit_date_id_offset_20250101_self_order_id_art_id
+	
+	
 -- Итоговая сборка
+--SELECT * FROM cte_final 								-- 28_155 строк ('2026-10-27')
 --SELECT * FROM cte_final								-- 26 156 строк ('2026-09-28')
 --SELECT * FROM cte_final WHERE full_order_id = 0
 --SELECT * FROM cte_final WHERE cte.module_stage_id = 90 ORDER BY module_date_exit
