@@ -92,6 +92,7 @@ cte_self AS 				-- 6_511 строк (на 2026-10-13)
 	WHERE 
 		--sf.batch_id_dttm = (SELECT batch_id_dttm FROM cte_dt LIMIT 1)	-- Текущее распределение
 		sf.date_id = (SELECT date_id FROM cte_dt LIMIT 1)
+		AND sf.order_stage_id != 90				-- Исключаем завершенные self-заказы
 	GROUP BY 
 		sf.date_id
 		,sf.order_id
