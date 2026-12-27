@@ -415,6 +415,208 @@ cte_total AS
 					-- mg-19.10.2026 --------------------------------------------------------------------
 				)
 )
+,
+cte_final AS 
+(
+	SELECT
+			tt.batch_id_dttm								AS batch_id_dttm
+			,tt.batch_id_str								AS batch_id_str
+			-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+			,( 
+				toInt64(
+					dateDiff('day', toDate('20250101'), tt.date_id)
+				) * 33_554_432 + toInt64(tt.order_id) 
+			 ) * 33_554_432 + toInt64(tt.art_id) 										AS key_pk_bit_date_id_offset_20250101_self_order_id_art_id
+			,toInt64(toYYYYMMDD(tt.date_id)) * 100_000_000_000 + toInt64(tt.order_id)	AS key_fk_dec_date_id_self_order_id
+			,toInt64(toYYYYMMDD(tt.date_id)) * 100_000_000_000 + toInt64(tt.art_id)		AS key_fk_dec_date_id_art_id
+			,toInt64(tt.order_id) * 1_000_000_000 + toInt64(tt.art_id) 					AS key_fk_dec_self_order_id_art_id
+			-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+			,tt.date_id										AS date_id
+			,tt.order_id									AS order_id
+			,tt.order_guid_uid								AS order_guid_uid 
+			-- mg-28.09.2026 - Новое поле -----------------------------------------------------------------------------------------------------------
+			,tt.art_id										AS art_id
+			-- mg-28.09.2026 - Новое поле -----------------------------------------------------------------------------------------------------------
+			,tt.nomenclature_id								AS nomenclature_id
+			,tt.nomenclature_guid_uid						AS nomenclature_guid_uid		
+			,tt.nomenclature_name							AS nomenclature_name
+			-- mg-28.09.2026 - Новое поле -----------------------------------------------------------------------------------------------------------
+			,tt.nomenclature_property_id					AS nomenclature_property_id
+			,tt.nomenclature_property_guid_uid				AS nomenclature_property_guid_uid	
+			,tt.nomenclature_property_name					AS nomenclature_property_name
+	--		,tt.nomenclature_serie_guid_uid					AS nomenclature_serie_guid_uid			-- mg-07.08.2026 - Убрать
+	--		,tt.nomenclature_serie_name						AS nomenclature_serie_name				-- mg-07.08.2026 - Убрать
+	--		,tt.doc_zayavka_na_otgruzku_guid_uid			AS doc_zayavka_na_otgruzku_guid_uid		-- mg-07.08.2026 - Убрать
+	--		,tt.row_number_zayavka_na_otgruzku				AS row_number_zayavka_na_otgruzku		-- mg-07.08.2026 - Убрать
+	--		,tt.row_key_ochered								AS row_key_ochered						-- mg-07.08.2026 - Убрать
+			,toUUID('00000000-0000-0000-0000-000000000000') AS nomenclature_serie_guid_uid
+			,''												AS nomenclature_serie_name
+			,toUUID('00000000-0000-0000-0000-000000000000')	AS doc_zayavka_na_otgruzku_guid_uid
+			,0												AS row_number_zayavka_na_otgruzku
+			,0												AS row_key_ochered
+			,tt.kolichestvo_dolg 							AS kolichestvo_dolg								-- Количество штук открытых заказов
+			,tt.kolichestvo_v_rezerve						AS kolichestvo_v_rezerve						-- Резерв
+			,tt.kolichestvo_podtverzhdeno					AS kolichestvo_podtverzhdeno					-- Документ.ЗаявкаНаОтгрузку.Товары: Количество + ИзРегиона + ИзТранзита
+			,tt.kolichestvo_zayavka_na_otgruzku 			AS kolichestvo_zayavka_na_otgruzku				-- Документ.ЗаявкаНаОтгрузку.Товары.Количество
+			,tt.kolichestvo_iz_regiona_zayavka_na_otgruzku 	AS kolichestvo_iz_regiona_zayavka_na_otgruzku	-- Документ.ЗаявкаНаОтгрузку.Товары.ИзРегиона
+			,tt.kolichestvo_iz_tranzita_zayavka_na_otgruzku	AS kolichestvo_iz_tranzita_zayavka_na_otgruzku 	-- Документ.ЗаявкаНаОтгрузку.Товары.ИзТранзита
+			,tt.kolichestvo_raspredeleno_modul_rasp 		AS kolichestvo_raspredeleno_modul_rasp			-- РаспределениеПодЗаказТовары.Количество (Только распределенные товары (модули) (для которых нашлась продукция)
+			,tt.kolichestvo_iz_vypuska_rasp 				AS kolichestvo_iz_vypuska_rasp					-- Признак распределения из выпуска
+			,tt.kolichestvo_iz_regionov_rasp				AS kolichestvo_iz_regionov_rasp					-- РаспределениеПодЗаказТовары.СоСкладаРегиона + РаспределениеПодЗаказТовары.СоСкладаТранзит
+			,tt.kolichestvo_so_sklada_regiona_rasp			AS kolichestvo_so_sklada_regiona_rasp			-- РаспределениеПодЗаказТовары.СоСкладаРегиона
+			,tt.kolichestvo_so_sklada_transit_rasp 			AS kolichestvo_so_sklada_transit_rasp			-- РаспределениеПодЗаказТовары.СоСкладаТранзит
+			,tt.kolichestvo_ochered_rasp 					AS kolichestvo_ochered_rasp						-- РаспределениеПодЗаказОчередь.Количество (Все товары, участвующие в распределении (в том числе те, на которые не хватило продукции))
+			,tt.kolichestvo_v_rezerve_rasp 					AS kolichestvo_v_rezerve_rasp					-- РаспределениеПодЗаказОчередь.ВРезерве
+			,tt.kolichestvo_v_zayavkah_rasp 				AS kolichestvo_v_zayavkah_rasp					-- РаспределениеПодЗаказОчередь.ВЗаявках
+			,tt.kolichestvo_kompleltno_rasp 				AS kolichestvo_kompleltno_rasp					-- РаспределениеПодЗаказОчередь.Комплектно
+			,tt.is_s_uchetom_vypuska_rasp					AS is_s_uchetom_vypuska_rasp	-- РаспределениеПодЗаказТовары.СУчетомВыпуска
+			,tt.is_iz_proizvodstva_rasp						AS is_iz_proizvodstva_rasp 		-- Дефицит пакета
+			,tt.is_iz_reserva_rasp							AS is_iz_reserva_rasp 			-- Резерв, но нет Заявки на отгрузку (резерв поставлен вручную)	
+			,tt.is_iz_regiona_rasp							AS is_iz_regiona_rasp			-- Из свободного остатка региона
+			,tt.is_iz_postupleniya_rasp						AS is_iz_postupleniya_rasp		-- Из Заказа поставщику
+			,tt.is_iz_plana_rasp							AS is_iz_plana_rasp				-- Из регистра Производственный план (до 25.09.2025 из документа Мастер-план)	
+			,tt.is_iz_gorizonta_rasp						AS is_iz_gorizonta_rasp			-- Из срока поставки (нет ни Заказов поставщику, ни Задания на производства, ни Плана производства)
+			,tt.is_iz_gorizonta								AS is_iz_gorizonta				-- Из срока поставки - другим способом (запрос Кости)
+			-- mg-28.09.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+			,tt.is_s_uchetom_regionov_rasp					AS is_s_uchetom_regionov_rasp
+			,tt.is_s_uchetom_postupleniya_v_region_rasp		AS is_s_uchetom_postupleniya_v_region_rasp
+			,tt.is_s_uchetom_postupleniya_v_transit_rasp	AS is_s_uchetom_postupleniya_v_transit_rasp
+			,tt.ves_brutto_na_dolg							AS ves_brutto_na_dolg
+			,tt.obyom_brutto_na_dolg						AS obyom_brutto_na_dolg
+			,tt.data_vyhoda_iz_proizvodstva					AS data_vyhoda_iz_proizvodstva		--  Поле "Дата планового выхода" отчета "График отгрузок"
+			,tt.data_sborki_rasp							AS data_sborki_rasp					-- ???
+			,tt.data_otgruzki_iz_Voronezh_rasp				AS data_otgruzki_iz_Voronezh_rasp	-- Поле "Отгрузка" отчета "График отгрузок" (Пользоваться этим полем как Плановой датой отгрузки из Воронежа!) 
+			-- mg-28.09.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+			,tt.data_reserva_rasp							AS data_reserva_rasp				-- Дата Выпуска/Поставки дефицитного модуля
+			,tt.status_modul_create_date_number				AS status_modul_create_date_number
+			,tt.status_modul_create_date_short_name			AS status_modul_create_date_short_name
+			,tt.is_ispolzuemaya_create_date					AS is_ispolzuemaya_create_date
+			-- mg-28.09.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+			,tt.module_deficit_info 						AS module_deficit_info
+			-- mg-28.09.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
+			,tt.order_count									AS open_order_count
+			,tt.total_sum									AS open_order_total_sum
+			,tt.avg_price									AS avg_price
+			,tt.type_id										AS type_id
+			,dictGetOrDefault('from_mssql.dict_type', 'type_name', tt.type_id, '')	AS type_name
+			,if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg)			AS kolichestvo_total	
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and tt.type_id = 1																	-- СТАНДАРТ
+					and tt.status_modul_create_date_short_name != 'Opt'									-- <> Стандарт-2
+						, 1
+						, 0
+				) 											AS has_std1
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
+					and tt.type_id = 1																	-- СТАНДАРТ
+					and tt.status_modul_create_date_short_name != 'Opt'									-- <> Стандарт-2			
+						, 1
+						, 0
+				)											AS is_deficit_std1
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and tt.type_id = 1																	-- СТАНДАРТ
+					and status_modul_create_date_short_name = 'Opt'										-- == Стандарт-2
+						, 1
+						, 0
+				) 											AS has_std2
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
+					and tt.type_id = 1																	-- СТАНДАРТ
+					and status_modul_create_date_short_name = 'Opt'										-- == Стандарт-2				
+						, 1
+						, 0
+				)											AS is_deficit_std2	
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and tt.type_id = 3																	-- МИП
+						, 1
+						, 0
+				) 											AS has_mip
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
+					and tt.type_id = 3																	-- МИП
+						, 1
+						, 0
+				)											AS is_deficit_mip		
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and tt.type_id = 4																	-- Кухни
+						, 1
+						, 0
+				) 											AS has_kich
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
+					and tt.type_id = 4																	-- Кухни				
+						, 1
+						, 0
+				)											AS is_deficit_kich	
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and tt.type_id = 6																	-- Сторонняя
+						, 1
+						, 0
+				) 											AS has_stor
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
+					and tt.type_id = 6																	-- Сторонняя			
+						, 1
+						, 0
+				)											AS is_deficit_stor
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and tt.type_id = 13																-- Матрасы
+						, 1
+						, 0
+				) 											AS has_matr
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
+					and tt.type_id = 13																-- Матрасы			
+						, 1
+						, 0
+				)											AS is_deficit_matr
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and tt.type_id = 15																-- Бытовая техника
+						, 1
+						, 0
+				) 											AS has_tech
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
+					and tt.type_id = 15																-- Бытовая техника		
+						, 1
+						, 0
+				)											AS is_deficit_tech
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and tt.type_id NOT IN (1, 3, 4, 6, 13, 14, 15)										-- Прочие товары
+						, 1
+						, 0
+				) 											AS has_other
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
+					and tt.type_id NOT IN (1, 3, 4, 6, 13, 14, 15)										-- Прочие товары		
+						, 1
+						, 0
+				)											AS is_deficit_other		
+			,if(
+					if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
+					and tt.type_id = 14																-- Услуги
+						, 1
+						, 0
+				) 											AS has_serv	
+	FROM  
+		cte_total AS tt
+)
 INSERT INTO {{ params.db2 }}.all_goods(
 --INSERT INTO rasp2_v02.all_goods(
 		batch_id_dttm
@@ -509,201 +711,88 @@ INSERT INTO {{ params.db2 }}.all_goods(
 		,has_serv
 )
 SELECT
-		tt.batch_id_dttm								AS batch_id_dttm
-		,tt.batch_id_str								AS batch_id_str
-		,now('Europe/Moscow')							AS create_dttm
-		-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
-		,( 
-			toInt64(
-				dateDiff('day', toDate('20250101'), tt.date_id)
-			) * 33_554_432 + toInt64(tt.order_id) 
-		 ) * 33_554_432 + toInt64(tt.art_id) 										AS key_pk_bit_date_id_offset_20250101_self_order_id_art_id
-		,toInt64(toYYYYMMDD(tt.date_id)) * 100_000_000_000 + toInt64(tt.order_id)	AS key_fk_dec_date_id_self_order_id
-		,toInt64(toYYYYMMDD(tt.date_id)) * 100_000_000_000 + toInt64(tt.art_id)		AS key_fk_dec_date_id_art_id
-		,toInt64(tt.order_id) * 1_000_000_000 + toInt64(tt.art_id) 					AS key_fk_dec_self_order_id_art_id
-		-- mg-07.11.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
-		,tt.date_id										AS date_id
-		,tt.order_id									AS order_id
-		,tt.order_guid_uid								AS order_guid_uid 
-		-- mg-28.09.2026 - Новое поле -----------------------------------------------------------------------------------------------------------
-		,tt.art_id										AS art_id
-		-- mg-28.09.2026 - Новое поле -----------------------------------------------------------------------------------------------------------
-		,tt.nomenclature_id								AS nomenclature_id
-		,tt.nomenclature_guid_uid						AS nomenclature_guid_uid		
-		,tt.nomenclature_name							AS nomenclature_name
-		-- mg-28.09.2026 - Новое поле -----------------------------------------------------------------------------------------------------------
-		,tt.nomenclature_property_id					AS nomenclature_property_id
-		,tt.nomenclature_property_guid_uid				AS nomenclature_property_guid_uid	
-		,tt.nomenclature_property_name					AS nomenclature_property_name
---		,tt.nomenclature_serie_guid_uid					AS nomenclature_serie_guid_uid			-- mg-07.08.2026 - Убрать
---		,tt.nomenclature_serie_name						AS nomenclature_serie_name				-- mg-07.08.2026 - Убрать
---		,tt.doc_zayavka_na_otgruzku_guid_uid			AS doc_zayavka_na_otgruzku_guid_uid		-- mg-07.08.2026 - Убрать
---		,tt.row_number_zayavka_na_otgruzku				AS row_number_zayavka_na_otgruzku		-- mg-07.08.2026 - Убрать
---		,tt.row_key_ochered								AS row_key_ochered						-- mg-07.08.2026 - Убрать
-		,toUUID('00000000-0000-0000-0000-000000000000') AS nomenclature_serie_guid_uid
-		,''												AS nomenclature_serie_name
-		,toUUID('00000000-0000-0000-0000-000000000000')	AS doc_zayavka_na_otgruzku_guid_uid
-		,0												AS row_number_zayavka_na_otgruzku
-		,0												AS row_key_ochered
-		,tt.kolichestvo_dolg 							AS kolichestvo_dolg								-- Количество штук открытых заказов
-		,tt.kolichestvo_v_rezerve						AS kolichestvo_v_rezerve						-- Резерв
-		,tt.kolichestvo_podtverzhdeno					AS kolichestvo_podtverzhdeno					-- Документ.ЗаявкаНаОтгрузку.Товары: Количество + ИзРегиона + ИзТранзита
-		,tt.kolichestvo_zayavka_na_otgruzku 			AS kolichestvo_zayavka_na_otgruzku				-- Документ.ЗаявкаНаОтгрузку.Товары.Количество
-		,tt.kolichestvo_iz_regiona_zayavka_na_otgruzku 	AS kolichestvo_iz_regiona_zayavka_na_otgruzku	-- Документ.ЗаявкаНаОтгрузку.Товары.ИзРегиона
-		,tt.kolichestvo_iz_tranzita_zayavka_na_otgruzku	AS kolichestvo_iz_tranzita_zayavka_na_otgruzku 	-- Документ.ЗаявкаНаОтгрузку.Товары.ИзТранзита
-		,tt.kolichestvo_raspredeleno_modul_rasp 		AS kolichestvo_raspredeleno_modul_rasp			-- РаспределениеПодЗаказТовары.Количество (Только распределенные товары (модули) (для которых нашлась продукция)
-		,tt.kolichestvo_iz_vypuska_rasp 				AS kolichestvo_iz_vypuska_rasp					-- Признак распределения из выпуска
-		,tt.kolichestvo_iz_regionov_rasp				AS kolichestvo_iz_regionov_rasp					-- РаспределениеПодЗаказТовары.СоСкладаРегиона + РаспределениеПодЗаказТовары.СоСкладаТранзит
-		,tt.kolichestvo_so_sklada_regiona_rasp			AS kolichestvo_so_sklada_regiona_rasp			-- РаспределениеПодЗаказТовары.СоСкладаРегиона
-		,tt.kolichestvo_so_sklada_transit_rasp 			AS kolichestvo_so_sklada_transit_rasp			-- РаспределениеПодЗаказТовары.СоСкладаТранзит
-		,tt.kolichestvo_ochered_rasp 					AS kolichestvo_ochered_rasp						-- РаспределениеПодЗаказОчередь.Количество (Все товары, участвующие в распределении (в том числе те, на которые не хватило продукции))
-		,tt.kolichestvo_v_rezerve_rasp 					AS kolichestvo_v_rezerve_rasp					-- РаспределениеПодЗаказОчередь.ВРезерве
-		,tt.kolichestvo_v_zayavkah_rasp 				AS kolichestvo_v_zayavkah_rasp					-- РаспределениеПодЗаказОчередь.ВЗаявках
-		,tt.kolichestvo_kompleltno_rasp 				AS kolichestvo_kompleltno_rasp					-- РаспределениеПодЗаказОчередь.Комплектно
-		,tt.is_s_uchetom_vypuska_rasp					AS is_s_uchetom_vypuska_rasp	-- РаспределениеПодЗаказТовары.СУчетомВыпуска
-		,tt.is_iz_proizvodstva_rasp						AS is_iz_proizvodstva_rasp 		-- Дефицит пакета
-		,tt.is_iz_reserva_rasp							AS is_iz_reserva_rasp 			-- Резерв, но нет Заявки на отгрузку (резерв поставлен вручную)	
-		,tt.is_iz_regiona_rasp							AS is_iz_regiona_rasp			-- Из свободного остатка региона
-		,tt.is_iz_postupleniya_rasp						AS is_iz_postupleniya_rasp		-- Из Заказа поставщику
-		,tt.is_iz_plana_rasp							AS is_iz_plana_rasp				-- Из регистра Производственный план (до 25.09.2025 из документа Мастер-план)	
-		,tt.is_iz_gorizonta_rasp						AS is_iz_gorizonta_rasp			-- Из срока поставки (нет ни Заказов поставщику, ни Задания на производства, ни Плана производства)
-		,tt.is_iz_gorizonta								AS is_iz_gorizonta				-- Из срока поставки - другим способом (запрос Кости)
-		-- mg-28.09.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
-		,tt.is_s_uchetom_regionov_rasp					AS is_s_uchetom_regionov_rasp
-		,tt.is_s_uchetom_postupleniya_v_region_rasp		AS is_s_uchetom_postupleniya_v_region_rasp
-		,tt.is_s_uchetom_postupleniya_v_transit_rasp	AS is_s_uchetom_postupleniya_v_transit_rasp
-		,tt.ves_brutto_na_dolg							AS ves_brutto_na_dolg
-		,tt.obyom_brutto_na_dolg						AS obyom_brutto_na_dolg
-		,tt.data_vyhoda_iz_proizvodstva					AS data_vyhoda_iz_proizvodstva		--  Поле "Дата планового выхода" отчета "График отгрузок"
-		,tt.data_sborki_rasp							AS data_sborki_rasp					-- ???
-		,tt.data_otgruzki_iz_Voronezh_rasp				AS data_otgruzki_iz_Voronezh_rasp	-- Поле "Отгрузка" отчета "График отгрузок" (Пользоваться этим полем как Плановой датой отгрузки из Воронежа!) 
-		-- mg-28.09.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
-		,tt.data_reserva_rasp							AS data_reserva_rasp				-- Дата Выпуска/Поставки дефицитного модуля
-		,tt.status_modul_create_date_number				AS status_modul_create_date_number
-		,tt.status_modul_create_date_short_name			AS status_modul_create_date_short_name
-		,tt.is_ispolzuemaya_create_date					AS is_ispolzuemaya_create_date
-		-- mg-28.09.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
-		,tt.module_deficit_info 						AS module_deficit_info
-		-- mg-28.09.2026 - Новые поля -----------------------------------------------------------------------------------------------------------
-		,tt.order_count									AS open_order_count
-		,tt.total_sum									AS open_order_total_sum
-		,tt.avg_price									AS avg_price
-		,tt.type_id										AS type_id
-		,dictGetOrDefault('from_mssql.dict_type', 'type_name', tt.type_id, '')	AS type_name
-		,if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg)			AS kolichestvo_total	
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and tt.type_id = 1																	-- СТАНДАРТ
-				and tt.status_modul_create_date_short_name != 'Opt'									-- <> Стандарт-2
-					, 1
-					, 0
-			) 											AS has_std1
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
-				and tt.type_id = 1																	-- СТАНДАРТ
-				and tt.status_modul_create_date_short_name != 'Opt'									-- <> Стандарт-2			
-					, 1
-					, 0
-			)											AS is_deficit_std1
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and tt.type_id = 1																	-- СТАНДАРТ
-				and status_modul_create_date_short_name = 'Opt'										-- == Стандарт-2
-					, 1
-					, 0
-			) 											AS has_std2
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
-				and tt.type_id = 1																	-- СТАНДАРТ
-				and status_modul_create_date_short_name = 'Opt'										-- == Стандарт-2				
-					, 1
-					, 0
-			)											AS is_deficit_std2	
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and tt.type_id = 3																	-- МИП
-					, 1
-					, 0
-			) 											AS has_mip
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
-				and tt.type_id = 3																	-- МИП
-					, 1
-					, 0
-			)											AS is_deficit_mip		
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and tt.type_id = 4																	-- Кухни
-					, 1
-					, 0
-			) 											AS has_kich
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
-				and tt.type_id = 4																	-- Кухни				
-					, 1
-					, 0
-			)											AS is_deficit_kich	
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and tt.type_id = 6																	-- Сторонняя
-					, 1
-					, 0
-			) 											AS has_stor
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
-				and tt.type_id = 6																	-- Сторонняя			
-					, 1
-					, 0
-			)											AS is_deficit_stor
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and tt.type_id = 13																-- Матрасы
-					, 1
-					, 0
-			) 											AS has_matr
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
-				and tt.type_id = 13																-- Матрасы			
-					, 1
-					, 0
-			)											AS is_deficit_matr
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and tt.type_id = 15																-- Бытовая техника
-					, 1
-					, 0
-			) 											AS has_tech
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
-				and tt.type_id = 15																-- Бытовая техника		
-					, 1
-					, 0
-			)											AS is_deficit_tech
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and tt.type_id NOT IN (1, 3, 4, 6, 13, 14, 15)										-- Прочие товары
-					, 1
-					, 0
-			) 											AS has_oth
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and (tt.is_iz_proizvodstva_rasp > 0 or tt.is_s_uchetom_vypuska_rasp > 0)
-				and tt.type_id NOT IN (1, 3, 4, 6, 13, 14, 15)										-- Прочие товары		
-					, 1
-					, 0
-			)											AS is_deficit_oth		
-		,if(
-				if(tt.order_count > 0, tt.order_count, tt.kolichestvo_dolg) * tt.avg_price > 0
-				and tt.type_id = 14																-- Услуги
-					, 1
-					, 0
-			) 											AS has_serv	
+	any(cte.batch_id_dttm) 									AS batch_id_dttm
+	,any(cte.batch_id_str) 									AS batch_id_str
+	,now('Europe/Moscow')									AS create_dttm
+	,cte.key_pk_bit_date_id_offset_20250101_self_order_id_art_id 						AS key_pk_bit_date_id_offset_20250101_self_order_id_art_id
+	,any(cte.key_fk_dec_date_id_self_order_id) 				AS key_fk_dec_date_id_self_order_id 
+	,any(cte.key_fk_dec_date_id_art_id) 					AS key_fk_dec_date_id_art_id
+	,any(cte.key_fk_dec_self_order_id_art_id) 				AS key_fk_dec_self_order_id_art_id
+	,any(cte.date_id) 										AS date_id
+	,any(cte.order_id) 										AS order_id
+	,any(cte.order_guid_uid) 								AS order_guid_uid
+	,any(cte.art_id) 										AS art_id 
+	,any(cte.nomenclature_id) 								AS nomenclature_id
+	,any(cte.nomenclature_guid_uid) 						AS nomenclature_guid_uid
+	,any(cte.nomenclature_name) 							AS nomenclature_name
+	,any(cte.nomenclature_property_id) 						AS nomenclature_property_id
+	,any(cte.nomenclature_property_guid_uid) 				AS nomenclature_property_guid_uid
+	,any(cte.nomenclature_property_name) 					AS nomenclature_property_name
+	,toUUID('00000000-0000-0000-0000-000000000000') 		AS nomenclature_serie_guid_uid
+	,''														AS nomenclature_serie_name
+	,toUUID('00000000-0000-0000-0000-000000000000')			AS doc_zayavka_na_otgruzku_guid_uid
+	,0														AS row_number_zayavka_na_otgruzku
+	,0														AS row_key_ochered
+	,sum(cte.kolichestvo_dolg) 								AS kolichestvo_dolg 							-- Количество штук открытых заказов
+	,sum(cte.kolichestvo_v_rezerve) 						AS kolichestvo_v_rezerve 						-- Резерв
+	,sum(cte.kolichestvo_podtverzhdeno) 					AS kolichestvo_podtverzhdeno 					-- Документ.ЗаявкаНаОтгрузку.Товары: Количество + ИзРегиона + ИзТранзита
+	,sum(cte.kolichestvo_zayavka_na_otgruzku) 				AS kolichestvo_zayavka_na_otgruzku 				-- Документ.ЗаявкаНаОтгрузку.Товары.Количество
+	,sum(cte.kolichestvo_iz_regiona_zayavka_na_otgruzku) 	AS kolichestvo_iz_regiona_zayavka_na_otgruzku	-- Документ.ЗаявкаНаОтгрузку.Товары.ИзРегиона
+	,sum(cte.kolichestvo_iz_tranzita_zayavka_na_otgruzku) 	AS kolichestvo_iz_tranzita_zayavka_na_otgruzku  -- Документ.ЗаявкаНаОтгрузку.Товары.ИзТранзита
+	,sum(cte.kolichestvo_raspredeleno_modul_rasp) 			AS kolichestvo_raspredeleno_modul_rasp 			-- РаспределениеПодЗаказТовары.Количество (Только распределенные товары (модули) (для которых нашлась продукция)
+	,sum(cte.kolichestvo_iz_vypuska_rasp) 					AS kolichestvo_iz_vypuska_rasp 					-- Признак распределения из выпуска
+	,sum(cte.kolichestvo_iz_regionov_rasp) 					AS kolichestvo_iz_regionov_rasp 				-- РаспределениеПодЗаказТовары.СоСкладаРегиона + РаспределениеПодЗаказТовары.СоСкладаТранзит
+	,sum(cte.kolichestvo_so_sklada_regiona_rasp) 			AS kolichestvo_so_sklada_regiona_rasp 			-- РаспределениеПодЗаказТовары.СоСкладаРегиона
+	,sum(cte.kolichestvo_so_sklada_transit_rasp) 			AS kolichestvo_so_sklada_transit_rasp 			-- РаспределениеПодЗаказТовары.СоСкладаТранзит
+	,sum(cte.kolichestvo_ochered_rasp) 						AS kolichestvo_ochered_rasp 					-- РаспределениеПодЗаказОчередь.Количество (Все товары, участвующие в распределении (в том числе те, на которые не хватило продукции))
+	,sum(cte.kolichestvo_v_rezerve_rasp) 					AS kolichestvo_v_rezerve_rasp 					-- РаспределениеПодЗаказОчередь.ВРезерве
+	,sum(cte.kolichestvo_v_zayavkah_rasp) 					AS kolichestvo_v_zayavkah_rasp 					-- РаспределениеПодЗаказОчередь.ВЗаявках
+	,sum(cte.kolichestvo_kompleltno_rasp) 					AS kolichestvo_kompleltno_rasp 					-- РаспределениеПодЗаказОчередь.Комплектно
+	,max(cte.is_s_uchetom_vypuska_rasp) 					AS is_s_uchetom_vypuska_rasp					-- РаспределениеПодЗаказТовары.СУчетомВыпуска
+	,max(cte.is_iz_proizvodstva_rasp) 						AS is_iz_proizvodstva_rasp  		-- Дефицит пакета
+	,max(cte.is_iz_reserva_rasp) 							AS is_iz_reserva_rasp  				-- Резерв, но нет Заявки на отгрузку (резерв поставлен вручную)	
+	,max(cte.is_iz_regiona_rasp) 							AS is_iz_regiona_rasp 				-- Из свободного остатка региона
+	,max(cte.is_iz_postupleniya_rasp) 						AS is_iz_postupleniya_rasp 			-- Из Заказа поставщику
+	,max(cte.is_iz_plana_rasp) 								AS is_iz_plana_rasp 				-- Из регистра Производственный план (до 25.09.2025 из документа Мастер-план)	
+	,max(cte.is_iz_gorizonta_rasp) 							AS is_iz_gorizonta_rasp 			-- Из срока поставки (нет ни Заказов поставщику, ни Задания на производства, ни Плана производства)
+	,max(cte.is_iz_gorizonta) 								AS is_iz_gorizonta 					-- Из срока поставки - другим способом (запрос Кости)
+	,max(cte.is_s_uchetom_regionov_rasp) 					AS is_s_uchetom_regionov_rasp 
+	,max(cte.is_s_uchetom_postupleniya_v_region_rasp) 		AS is_s_uchetom_postupleniya_v_region_rasp
+	,max(cte.is_s_uchetom_postupleniya_v_transit_rasp) 		AS is_s_uchetom_postupleniya_v_transit_rasp
+	,sum(cte.ves_brutto_na_dolg) 							AS ves_brutto_na_dolg
+	,sum(cte.obyom_brutto_na_dolg) 							AS obyom_brutto_na_dolg
+	,any(cte.data_vyhoda_iz_proizvodstva) 					AS data_vyhoda_iz_proizvodstva 		--  Поле "Дата планового выхода" отчета "График отгрузок"
+	,any(cte.data_sborki_rasp) 								AS data_sborki_rasp					-- ???
+	,any(cte.data_otgruzki_iz_Voronezh_rasp) 				AS data_otgruzki_iz_Voronezh_rasp	-- Поле "Отгрузка" отчета "График отгрузок" (Пользоваться этим полем как Плановой датой отгрузки из Воронежа!) 
+	,any(cte.data_reserva_rasp) 							AS data_reserva_rasp				-- Дата Выпуска/Поставки дефицитного модуля
+	,any(cte.status_modul_create_date_number) 				AS status_modul_create_date_number
+	,any(cte.status_modul_create_date_short_name) 			AS status_modul_create_date_short_name
+	,any(cte.is_ispolzuemaya_create_date) 					AS is_ispolzuemaya_create_date 
+	,any(cte.module_deficit_info) 							AS module_deficit_info
+	,sum(cte.open_order_count) 								AS open_order_count
+	,sum(cte.open_order_total_sum) 							AS open_order_total_sum
+	,any(cte.avg_price) 									AS avg_price
+	,any(cte.type_id) 										AS type_id
+	,any(cte.type_name) 									AS type_name
+	,sum(cte.kolichestvo_total) 							AS kolichestvo_total
+	,max(cte.has_std1) 										AS has_std1
+	,max(cte.is_deficit_std1) 								AS is_deficit_std1
+	,max(cte.has_std2) 										AS has_std2
+	,max(cte.is_deficit_std2) 								AS is_deficit_std2
+	,max(cte.has_mip) 										AS has_mip
+	,max(cte.is_deficit_mip) 								AS is_deficit_mip
+	,max(cte.has_kich) 										AS has_kich
+	,max(cte.is_deficit_kich) 								AS is_deficit_kich
+	,max(cte.has_stor) 										AS has_stor
+	,max(cte.is_deficit_stor) 								AS is_deficit_stor
+	,max(cte.has_matr) 										AS has_matr
+	,max(cte.is_deficit_matr) 								AS is_deficit_matr
+	,max(cte.has_tech) 										AS has_tech
+	,max(cte.is_deficit_tech) 								AS is_deficit_tech
+	,max(cte.has_other) 									AS has_other
+	,max(cte.is_deficit_other) 								AS is_deficit_other
+	,max(cte.has_serv) 										AS has_serv
 FROM  
-	cte_total AS tt
+	cte_final AS cte
+GROUP BY 
+	cte.key_pk_bit_date_id_offset_20250101_self_order_id_art_id

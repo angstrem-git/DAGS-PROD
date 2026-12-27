@@ -172,8 +172,8 @@ cte_packets AS 				-- 38_434 строк (на 2026-10-13)
 	WHERE
 		pkt.batch_id_dttm = (SELECT batch_id_dttm FROM cte_dt LIMIT 1)	-- Текущее распределение
 		AND (
-			pkt.is_iz_proizvodstva_rasp = 1 
-			OR pkt.is_s_uchetom_vypuska_rasp = 1		
+			pkt.is_iz_proizvodstva_rasp = 1 		-- Дефицит конкретного пакета
+			--OR pkt.is_s_uchetom_vypuska_rasp = 1	-- Дефицит всего модуля (даже если по данному пакету нет дефицита)
 		)											-- Дефицит
 )
 ,
