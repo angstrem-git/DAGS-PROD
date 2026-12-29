@@ -771,7 +771,12 @@ SELECT
 	,any(cte.module_deficit_info) 							AS module_deficit_info
 	,sum(cte.open_order_count) 								AS open_order_count
 	,sum(cte.open_order_total_sum) 							AS open_order_total_sum
-	,any(cte.avg_price) 									AS avg_price
+	--,any(cte.avg_price) 									AS avg_price
+	,if(
+		sum(cte.open_order_count) != 0,
+		sum(cte.open_order_total_sum) / sum(cte.open_order_count),
+		0
+	) 														AS avg_price
 	,any(cte.type_id) 										AS type_id
 	,any(cte.type_name) 									AS type_name
 	,sum(cte.kolichestvo_total) 							AS kolichestvo_total

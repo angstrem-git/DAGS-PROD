@@ -3008,7 +3008,12 @@ SELECT
 	,max(fn.is_iz_gorizonta)												AS is_iz_gorizonta
 	,sum(fn.module_open_order_count)										AS module_open_order_count
 	,sum(fn.module_open_order_total_sum)									AS module_open_order_total_sum
-	,any(fn.module_avg_price)												AS module_avg_price
+	--,any(fn.module_avg_price)												AS module_avg_price
+	,if(
+		sum(fn.module_open_order_count) != 0,
+		sum(fn.module_open_order_total_sum) / sum(fn.module_open_order_count),
+		0
+	) 																		AS module_avg_price
 	,sum(fn.module_kolichestvo_total)										AS module_kolichestvo_total
 	,any(fn.module_date_exit)												AS module_date_exit
 FROM 
