@@ -328,30 +328,39 @@ all_goods_current AS			-- 5000 строк
 			order_guid_uid										AS order_guid_uid			
 			,sum(has_std1) 				 						AS has_std1_sum
 			,sum(is_deficit_std1) 				 				AS is_deficit_std1_sum
-			,sum(has_std1 * kolichestvo_total * avg_price)		AS total_sum_std1_sum			
+			--,sum(has_std1 * kolichestvo_total * avg_price)		AS total_sum_std1_sum	
+			,sum(has_std1 * open_order_total_sum)				AS total_sum_std1_sum			
 			,sum(has_std2) 				 						AS has_std2_sum
 			,sum(is_deficit_std2) 				 				AS is_deficit_std2_sum
-			,sum(has_std2 * kolichestvo_total * avg_price)		AS total_sum_std2_sum			
+			--,sum(has_std2 * kolichestvo_total * avg_price)		AS total_sum_std2_sum	
+			,sum(has_std2 * open_order_total_sum)				AS total_sum_std2_sum			
 			,sum(has_mip)				 						AS has_mip_sum
 			,sum(is_deficit_mip)			 					AS is_deficit_mip_sum
-			,sum(has_mip * kolichestvo_total * avg_price)		AS total_sum_mip_sum				
+			--,sum(has_mip * kolichestvo_total * avg_price)		AS total_sum_mip_sum
+			,sum(has_mip * open_order_total_sum)				AS total_sum_mip_sum				
 			,sum(has_kich) 										AS has_kich_sum
 			,sum(is_deficit_kich) 				 				AS is_deficit_kich_sum
-			,sum(has_kich * kolichestvo_total * avg_price)		AS total_sum_kich_sum				
+			--,sum(has_kich * kolichestvo_total * avg_price)		AS total_sum_kich_sum	
+			,sum(has_kich * open_order_total_sum)				AS total_sum_kich_sum				
 			,sum(has_stor) 				 						AS has_stor_sum
 			,sum(is_deficit_stor) 								AS is_deficit_stor_sum
-			,sum(has_stor * kolichestvo_total * avg_price)		AS total_sum_stor_sum				
+			--,sum(has_stor * kolichestvo_total * avg_price)		AS total_sum_stor_sum	
+			,sum(has_stor * open_order_total_sum)				AS total_sum_stor_sum				
 			,sum(has_matr) 										AS has_matr_sum
 			,sum(is_deficit_matr)				 				AS is_deficit_matr_sum
-			,sum(has_matr * kolichestvo_total * avg_price)		AS total_sum_matr_sum				
+			--,sum(has_matr * kolichestvo_total * avg_price)		AS total_sum_matr_sum		
+			,sum(has_matr * open_order_total_sum)				AS total_sum_matr_sum		
 			,sum(has_tech) 				 						AS has_tech_sum
 			,sum(is_deficit_tech) 				 				AS is_deficit_tech_sum
-			,sum(has_tech * kolichestvo_total * avg_price)		AS total_sum_tech_sum			
+			--,sum(has_tech * kolichestvo_total * avg_price)		AS total_sum_tech_sum	
+			,sum(has_tech * open_order_total_sum)				AS total_sum_tech_sum		
 			,sum(has_other)  									AS has_other_sum
 			,sum(is_deficit_other) 				 				AS is_deficit_other_sum
-			,sum(has_other * kolichestvo_total * avg_price)		AS total_sum_other_sum			
+			--,sum(has_other * kolichestvo_total * avg_price)		AS total_sum_other_sum		
+			,sum(has_other * open_order_total_sum)				AS total_sum_other_sum		
 			,sum(has_serv) 				 						AS has_serv_sum
-			,sum(has_serv * kolichestvo_total * avg_price)		AS total_sum_serv_sum		
+			--,sum(has_serv * kolichestvo_total * avg_price)		AS total_sum_serv_sum		
+			,sum(has_serv * open_order_total_sum)				AS total_sum_serv_sum
 			-- mg-28.09.2026 - Новое поле -----------------------------------------------------------------------------------------------------------
 			,arrayStringConcat(
 		        arraySort(	
