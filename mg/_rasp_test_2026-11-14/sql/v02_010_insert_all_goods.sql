@@ -175,7 +175,7 @@ cte_pkt_series AS
 	                concat(pkt.packet_name, '#', pkt.packet_property_name)					
 	                ,(					
 	                	pkt.is_iz_proizvodstva_rasp = 1 		-- Из пр-ва		
-						OR pkt.is_s_uchetom_vypuska_rasp = 1	-- С учетом выпуска		
+						--OR pkt.is_s_uchetom_vypuska_rasp = 1	-- С учетом выпуска	(это только для модулей)	
 	                )	
 	                AND pkt.packet_name != ''					-- Не добавлять пустые строки (от модулей без дефицита)
 	            )					
