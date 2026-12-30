@@ -35,6 +35,94 @@ cte_dt_rasp AS
 	LIMIT 1
 )
 ,
+-- Для исключения дублирования correct_goods и sale_goods
+cte_exit_ranked AS
+(
+    SELECT
+        ex.order_id 								AS order_id
+        ,ex.art_id 									AS art_id
+        ,ex.date_id									AS date_id
+        ,ex.create_dttm								AS create_dttm
+        ,ex.order_guid_uid							AS order_guid_uid
+        ,ex.nomenclature_id 						AS nomenclature_id
+        ,ex.nomenclature_guid_uid					AS nomenclature_guid_uid
+        ,ex.nomenclature_name						AS nomenclature_name
+        ,ex.nomenclature_property_id				AS nomenclature_property_id
+        ,ex.nomenclature_property_guid_uid			AS nomenclature_property_guid_uid
+        ,ex.nomenclature_property_name				AS nomenclature_property_name
+        ,ex.type_id 								AS type_id
+        ,ex.type_name								AS type_name
+        ,ex.order_count								AS order_count
+        ,ex.total_sum								AS total_sum
+        ,ex.avg_price								AS avg_price
+        ,ex.correct_goods_in_order_id				AS correct_goods_in_order_id
+        ,ex.correct_order_count						AS correct_order_count
+        ,ex.correct_total_sum						AS correct_total_sum
+        ,ex.sale_goods_in_sale_id					AS sale_goods_in_sale_id
+        ,ex.sale_order_count 						AS sale_order_count
+        ,ex.sale_total_sum							AS sale_total_sum
+        -- Нумерация строк корректировок
+        ,row_number() OVER (
+            PARTITION BY
+                ex.order_id
+                ,ex.art_id
+                ,ex.correct_goods_in_order_id
+            ORDER BY ex.create_dttm DESC
+        ) 											AS rn_correct
+        -- Нумерация строк реализаций
+        ,row_number() OVER (
+            PARTITION BY
+                ex.order_id
+                ,ex.art_id
+                ,ex.sale_goods_in_sale_id
+            ORDER BY ex.create_dttm DESC
+        ) 											AS rn_sale
+    FROM
+        rasp2.order_exit_goods_rn_history AS ex
+    WHERE
+        ex.date_id = (SELECT previous_date FROM cte_dt_rasp LIMIT 1)
+)
+,
+cte_exit AS 
+(
+	SELECT 
+		ex.order_id									AS order_id
+		,ex.art_id									AS art_id
+		,any(ex.date_id)							AS date_id
+		,any(ex.create_dttm)						AS create_dttm
+		,any(ex.order_guid_uid)						AS order_guid_uid		
+		,any(ex.nomenclature_id)                   	AS nomenclature_id 
+		,any(ex.nomenclature_guid_uid)             	AS nomenclature_guid_uid
+		,any(ex.nomenclature_name)                 	AS nomenclature_name
+		,any(ex.nomenclature_property_id)           AS nomenclature_property_id
+		,any(ex.nomenclature_property_guid_uid)     AS nomenclature_property_guid_uid
+		,any(ex.nomenclature_property_name)         AS nomenclature_property_name
+		,any(ex.type_id)                   			AS type_id
+		,any(ex.type_name)                    		AS type_name
+		,min(ex.order_count)                   		AS order_count						-- Заказ
+		,min(ex.total_sum)                    		AS total_sum						-- Заказ
+		,min(ex.avg_price)                    		AS avg_price						-- Заказ
+		-- Корректировки без повторного учета
+		,sumIf(ex.correct_order_count,
+	       ex.rn_correct = 1 AND ex.correct_goods_in_order_id IS NOT NULL)
+	    											AS correct_order_count
+		,sumIf(ex.correct_total_sum,
+		       ex.rn_correct = 1 AND ex.correct_goods_in_order_id IS NOT NULL)
+		    										AS correct_total_sum
+		-- Отгрузки без повторного учета
+		,sumIf(ex.sale_order_count,
+		       ex.rn_sale = 1 AND ex.sale_goods_in_sale_id IS NOT NULL)
+		    										AS sale_order_count
+		,sumIf(ex.sale_total_sum,
+		       ex.rn_sale = 1 AND ex.sale_goods_in_sale_id IS NOT NULL)
+		    										AS sale_total_sum
+	FROM 
+		cte_exit_ranked AS ex
+	GROUP BY 
+		ex.order_id
+		,ex.art_id
+)
+,
 -- ГЛАВНАЯ ТАБЛИЦА: Номенклатуры открытых заказов (в том числе Услуги) на Сегодня и завершенных товаров заказов на Вчера
 cte_goods_cur AS				-- 26 156 строк ('2026-09-28')
 (
@@ -224,7 +312,8 @@ cte_goods_cur AS				-- 26 156 строк ('2026-09-28')
 		,argMax(ex.sale_order_count,                    ex.create_dttm)					AS sale_order_count
 		,argMax(ex.sale_total_sum,                    	ex.create_dttm)					AS sale_total_sum
 	FROM 	
-		rasp2.order_exit_goods_rn_history AS ex
+		--rasp2.order_exit_goods_rn_history AS ex
+		cte_exit AS ex
 		LEFT JOIN 		-- Для определения статуса "Стандарт-2"
 			(
 				SELECT 
@@ -253,8 +342,8 @@ cte_goods_cur AS				-- 26 156 строк ('2026-09-28')
 			) AS sts
 		ON ex.order_id = sts.order_id
 			AND ex.art_id = sts.art_id
-	WHERE
-		ex.date_id = (SELECT previous_date FROM cte_dt_rasp LIMIT 1)
+	--WHERE
+	--	ex.date_id = (SELECT previous_date FROM cte_dt_rasp LIMIT 1)
 	GROUP BY 
 		ex.order_id
 		,ex.art_id
